@@ -1,0 +1,6 @@
+/target/
+gitmon_save.json
+*.pdb
+.DS_Store
+Thumbs.db
+gitmon.exe
