@@ -32,77 +32,77 @@ struct Palette {
 
 fn palette_for_theme(theme: &ThemeKind) -> Palette {
     match theme {
-        ThemeKind::CyanAqua => Palette {
-            bg: Color32::from_rgb(243, 252, 254),
-            bg_dot: Color32::from_rgb(212, 242, 248),
-            surface: Color32::WHITE,
-            surface_soft: Color32::from_rgb(232, 250, 253),
-            surface_tint: Color32::from_rgb(211, 243, 250),
-            border: Color32::from_rgb(154, 224, 240),
-            border_strong: Color32::from_rgb(36, 168, 212),
-            ink: Color32::from_rgb(14, 45, 76),
-            ink_muted: Color32::from_rgb(66, 112, 148),
-            accent: Color32::from_rgb(56, 214, 242),
-            accent_dark: Color32::from_rgb(22, 148, 194),
-            accent_ink: Color32::from_rgb(10, 34, 58),
-            badge_gold: Color32::from_rgb(228, 72, 168), // GitMon berry-magenta highlight
-            err_bg: Color32::from_rgb(253, 240, 244),
-            err_border: Color32::from_rgb(217, 112, 136),
-            err_ink: Color32::from_rgb(112, 32, 52),
-        },
-        ThemeKind::ArcadeNight => Palette {
-            bg: Color32::from_rgb(14, 26, 44),
-            bg_dot: Color32::from_rgb(24, 44, 72),
-            surface: Color32::from_rgb(20, 36, 58),
-            surface_soft: Color32::from_rgb(26, 48, 76),
-            surface_tint: Color32::from_rgb(32, 62, 98),
-            border: Color32::from_rgb(52, 108, 152),
-            border_strong: Color32::from_rgb(64, 216, 244),
-            ink: Color32::from_rgb(228, 248, 255),
-            ink_muted: Color32::from_rgb(144, 198, 224),
-            accent: Color32::from_rgb(46, 212, 242),
-            accent_dark: Color32::from_rgb(24, 150, 188),
-            accent_ink: Color32::from_rgb(10, 24, 40),
-            badge_gold: Color32::from_rgb(236, 104, 188),
-            err_bg: Color32::from_rgb(66, 28, 40),
-            err_border: Color32::from_rgb(214, 104, 132),
-            err_ink: Color32::from_rgb(252, 214, 224),
-        },
         ThemeKind::PastelMint => Palette {
-            bg: Color32::from_rgb(246, 251, 247),
-            bg_dot: Color32::from_rgb(221, 239, 226),
+            bg: Color32::from_rgb(245, 251, 246),
+            bg_dot: Color32::from_rgb(218, 240, 224),
             surface: Color32::WHITE,
-            surface_soft: Color32::from_rgb(237, 247, 239),
-            surface_tint: Color32::from_rgb(223, 241, 228),
-            border: Color32::from_rgb(182, 217, 192),
-            border_strong: Color32::from_rgb(110, 173, 132),
-            ink: Color32::from_rgb(31, 61, 43),
-            ink_muted: Color32::from_rgb(90, 125, 103),
-            accent: Color32::from_rgb(126, 200, 152),
-            accent_dark: Color32::from_rgb(79, 153, 107),
-            accent_ink: Color32::from_rgb(19, 44, 29),
-            badge_gold: Color32::from_rgb(79, 153, 107),
-            err_bg: Color32::from_rgb(253, 240, 240),
-            err_border: Color32::from_rgb(217, 124, 124),
-            err_ink: Color32::from_rgb(107, 41, 41),
+            surface_soft: Color32::from_rgb(235, 248, 239),
+            surface_tint: Color32::from_rgb(214, 242, 223),
+            border: Color32::from_rgb(174, 220, 188),
+            border_strong: Color32::from_rgb(102, 174, 128),
+            ink: Color32::from_rgb(34, 60, 40),
+            ink_muted: Color32::from_rgb(88, 124, 98),
+            accent: Color32::from_rgb(138, 212, 162),
+            accent_dark: Color32::from_rgb(76, 152, 104),
+            accent_ink: Color32::from_rgb(22, 46, 28),
+            badge_gold: Color32::from_rgb(222, 118, 148), // GitMon blossom pink highlight
+            err_bg: Color32::from_rgb(253, 240, 242),
+            err_border: Color32::from_rgb(217, 124, 134),
+            err_ink: Color32::from_rgb(107, 41, 48),
         },
-        ThemeKind::SakuraBerry => Palette {
-            bg: Color32::from_rgb(253, 246, 250),
-            bg_dot: Color32::from_rgb(244, 222, 236),
+        ThemeKind::ButterCream => Palette {
+            bg: Color32::from_rgb(254, 251, 238),
+            bg_dot: Color32::from_rgb(242, 233, 194),
+            surface: Color32::from_rgb(255, 254, 248),
+            surface_soft: Color32::from_rgb(250, 245, 216),
+            surface_tint: Color32::from_rgb(246, 234, 176),
+            border: Color32::from_rgb(226, 206, 142),
+            border_strong: Color32::from_rgb(178, 150, 74),
+            ink: Color32::from_rgb(64, 52, 24),
+            ink_muted: Color32::from_rgb(126, 110, 68),
+            accent: Color32::from_rgb(244, 218, 120),
+            accent_dark: Color32::from_rgb(184, 150, 56),
+            accent_ink: Color32::from_rgb(52, 40, 14),
+            badge_gold: Color32::from_rgb(102, 174, 128), // Mint crest highlight
+            err_bg: Color32::from_rgb(253, 240, 242),
+            err_border: Color32::from_rgb(217, 124, 134),
+            err_ink: Color32::from_rgb(107, 41, 48),
+        },
+        ThemeKind::BlossomPink => Palette {
+            bg: Color32::from_rgb(254, 246, 249),
+            bg_dot: Color32::from_rgb(245, 218, 228),
             surface: Color32::WHITE,
-            surface_soft: Color32::from_rgb(251, 239, 246),
-            surface_tint: Color32::from_rgb(246, 222, 236),
-            border: Color32::from_rgb(232, 186, 214),
-            border_strong: Color32::from_rgb(206, 84, 156),
-            ink: Color32::from_rgb(60, 32, 52),
-            ink_muted: Color32::from_rgb(132, 92, 118),
-            accent: Color32::from_rgb(234, 146, 198),
-            accent_dark: Color32::from_rgb(186, 74, 142),
-            accent_ink: Color32::from_rgb(48, 18, 38),
-            badge_gold: Color32::from_rgb(186, 74, 142),
+            surface_soft: Color32::from_rgb(252, 237, 242),
+            surface_tint: Color32::from_rgb(248, 218, 229),
+            border: Color32::from_rgb(236, 186, 204),
+            border_strong: Color32::from_rgb(206, 108, 142),
+            ink: Color32::from_rgb(64, 34, 46),
+            ink_muted: Color32::from_rgb(138, 94, 112),
+            accent: Color32::from_rgb(242, 162, 190),
+            accent_dark: Color32::from_rgb(194, 92, 128),
+            accent_ink: Color32::from_rgb(52, 20, 34),
+            badge_gold: Color32::from_rgb(102, 174, 128),
             err_bg: Color32::from_rgb(253, 236, 238),
             err_border: Color32::from_rgb(217, 124, 124),
             err_ink: Color32::from_rgb(107, 41, 41),
+        },
+        ThemeKind::ForestNight => Palette {
+            bg: Color32::from_rgb(22, 34, 26),
+            bg_dot: Color32::from_rgb(34, 52, 40),
+            surface: Color32::from_rgb(29, 44, 34),
+            surface_soft: Color32::from_rgb(36, 56, 42),
+            surface_tint: Color32::from_rgb(48, 76, 56),
+            border: Color32::from_rgb(76, 118, 88),
+            border_strong: Color32::from_rgb(138, 212, 162),
+            ink: Color32::from_rgb(238, 248, 236),
+            ink_muted: Color32::from_rgb(168, 204, 178),
+            accent: Color32::from_rgb(138, 212, 162),
+            accent_dark: Color32::from_rgb(84, 160, 110),
+            accent_ink: Color32::from_rgb(18, 34, 22),
+            badge_gold: Color32::from_rgb(244, 218, 120),
+            err_bg: Color32::from_rgb(66, 30, 38),
+            err_border: Color32::from_rgb(214, 108, 124),
+            err_ink: Color32::from_rgb(252, 214, 220),
         },
     }
 }
@@ -137,7 +137,7 @@ impl GitMonApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let save = load_save();
         let pal = palette_for_theme(&save.theme);
-        apply_theme(&cc.egui_ctx, &pal, matches!(save.theme, ThemeKind::ArcadeNight));
+        apply_theme(&cc.egui_ctx, &pal, matches!(save.theme, ThemeKind::ForestNight));
         let textures = StageTextures::load(&cc.egui_ctx);
 
         let rename_input = save
@@ -367,10 +367,10 @@ impl eframe::App for GitMonApp {
                                 .show(ui, |ui| {
                                     ui.horizontal(|ui| {
                                         for (t, short, dot_color) in [
-                                            (ThemeKind::CyanAqua, "Cyan", Color32::from_rgb(56, 214, 242)),
-                                            (ThemeKind::ArcadeNight, "Night", Color32::from_rgb(20, 36, 58)),
-                                            (ThemeKind::PastelMint, "Mint", Color32::from_rgb(126, 200, 152)),
-                                            (ThemeKind::SakuraBerry, "Berry", Color32::from_rgb(234, 146, 198)),
+                                            (ThemeKind::PastelMint, "Mint", Color32::from_rgb(138, 212, 162)),
+                                            (ThemeKind::ButterCream, "Cream", Color32::from_rgb(244, 218, 120)),
+                                            (ThemeKind::BlossomPink, "Blossom", Color32::from_rgb(242, 162, 190)),
+                                            (ThemeKind::ForestNight, "Night", Color32::from_rgb(29, 44, 34)),
                                         ] {
                                             let selected = self.save.theme == t;
                                             let pill_bg = if selected {
@@ -559,7 +559,7 @@ impl eframe::App for GitMonApp {
 
         if self.save.theme != prev_theme {
             let new_pal = palette_for_theme(&self.save.theme);
-            apply_theme(ctx, &new_pal, matches!(self.save.theme, ThemeKind::ArcadeNight));
+            apply_theme(ctx, &new_pal, matches!(self.save.theme, ThemeKind::ForestNight));
             let _ = persist_save(&self.save);
         }
     }

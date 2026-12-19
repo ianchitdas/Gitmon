@@ -4,10 +4,13 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum ThemeKind {
     #[default]
-    CyanAqua,
-    ArcadeNight,
+    #[serde(alias = "cyan_aqua")]
     PastelMint,
-    SakuraBerry,
+    ButterCream,
+    #[serde(alias = "sakura_berry")]
+    BlossomPink,
+    #[serde(alias = "arcade_night")]
+    ForestNight,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
