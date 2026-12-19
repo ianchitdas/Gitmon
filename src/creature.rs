@@ -3,13 +3,13 @@ use chrono::Utc;
 use rand::Rng;
 
 pub fn calculate_xp(gh: &GitHubSnapshot) -> u32 {
-    let commit_xp = gh.total_commits.min(1000).saturating_mul(4)
-        + gh.total_commits.saturating_sub(1000).min(10000);
-    let repo_xp = gh.public_repos.saturating_mul(25);
-    let star_xp = gh.total_stars.min(500).saturating_mul(15)
-        + gh.total_stars.saturating_sub(500).min(5000).saturating_mul(2);
-    let follower_xp = gh.followers.min(300).saturating_mul(10);
-    let age_xp = gh.account_age_years.saturating_mul(45);
+    let commit_xp = gh.total_commits.min(5000)
+        + (gh.total_commits.saturating_sub(5000) / 5).min(5000);
+    let repo_xp = gh.public_repos.min(100).saturating_mul(5);
+    let star_xp = gh.total_stars.min(200).saturating_mul(3)
+        + (gh.total_stars.saturating_sub(200) / 5).min(2000);
+    let follower_xp = gh.followers.min(100).saturating_mul(2);
+    let age_xp = gh.account_age_years.min(20).saturating_mul(15);
 
     commit_xp
         .saturating_add(repo_xp)
@@ -109,7 +109,11 @@ mod tests {
         let c_low = hatch_creature(low);
         assert_eq!(c_low.stage, EvolutionStage::Hatchling);
 
-        let high = sample_gh(1000, 30, 150);
+        let mid = sample_gh(295, 10, 10);
+        let c_mid = hatch_creature(mid);
+        assert_eq!(c_mid.stage, EvolutionStage::Child);
+
+        let high = sample_gh(12000, 60, 500);
         let c_high = hatch_creature(high);
         assert_eq!(c_high.stage, EvolutionStage::Ultimate);
     }

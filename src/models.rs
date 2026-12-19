@@ -81,14 +81,14 @@ impl EvolutionStage {
         match self {
             EvolutionStage::Egg => 0,
             EvolutionStage::Hatchling => 20,
-            EvolutionStage::Child => 120,
-            EvolutionStage::Young => 280,
-            EvolutionStage::Adolescent => 500,
-            EvolutionStage::Adult => 850,
-            EvolutionStage::Advanced => 1300,
-            EvolutionStage::Elite => 1900,
-            EvolutionStage::Legendary => 2800,
-            EvolutionStage::Ultimate => 4000,
+            EvolutionStage::Child => 150,
+            EvolutionStage::Young => 400,
+            EvolutionStage::Adolescent => 800,
+            EvolutionStage::Adult => 1400,
+            EvolutionStage::Advanced => 2200,
+            EvolutionStage::Elite => 3300,
+            EvolutionStage::Legendary => 4800,
+            EvolutionStage::Ultimate => 7000,
         }
     }
 }
