@@ -315,11 +315,11 @@ impl eframe::App for GitMonApp {
                         let (badge_rect, _) =
                             ui.allocate_exact_size(Vec2::splat(42.0), egui::Sense::hover());
                         ui.painter()
-                            .rect_filled(badge_rect, Rounding::ZERO, pal.surface_tint);
+                            .rect_filled(badge_rect, Rounding::same(10.0), pal.surface_tint);
                         ui.painter().rect_stroke(
                             badge_rect,
-                            Rounding::ZERO,
-                            Stroke::new(2.0_f32, pal.border_strong),
+                            Rounding::same(10.0),
+                            Stroke::new(1.5_f32, pal.border_strong),
                         );
                         if let Some(icon_tex) = &self.textures.icon {
                             draw_stage_image(
@@ -349,17 +349,70 @@ impl eframe::App for GitMonApp {
                         });
 
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            egui::ComboBox::from_id_salt("theme-combo")
-                                .selected_text(format!("Theme: {}", self.save.theme.label()))
-                                .width(150.0)
-                                .show_ui(ui, |ui| {
-                                    for t in ThemeKind::ALL {
-                                        ui.selectable_value(
-                                            &mut self.save.theme,
-                                            t.clone(),
-                                            t.label(),
-                                        );
-                                    }
+                            Frame::none()
+                                .fill(pal.surface)
+                                .stroke(Stroke::new(1.5_f32, pal.border))
+                                .rounding(Rounding::same(20.0))
+                                .inner_margin(Margin::symmetric(6.0, 4.0))
+                                .show(ui, |ui| {
+                                    ui.horizontal(|ui| {
+                                        for (t, short, dot_color) in [
+                                            (ThemeKind::CyanAqua, "Cyan", Color32::from_rgb(56, 214, 242)),
+                                            (ThemeKind::ArcadeNight, "Night", Color32::from_rgb(20, 36, 58)),
+                                            (ThemeKind::PastelMint, "Mint", Color32::from_rgb(126, 200, 152)),
+                                            (ThemeKind::SakuraBerry, "Berry", Color32::from_rgb(234, 146, 198)),
+                                        ] {
+                                            let selected = self.save.theme == t;
+                                            let pill_bg = if selected {
+                                                pal.surface_tint
+                                            } else {
+                                                Color32::TRANSPARENT
+                                            };
+                                            let pill_stroke = if selected {
+                                                Stroke::new(1.5_f32, pal.border_strong)
+                                            } else {
+                                                Stroke::NONE
+                                            };
+                                            let resp = Frame::none()
+                                                .fill(pill_bg)
+                                                .stroke(pill_stroke)
+                                                .rounding(Rounding::same(16.0))
+                                                .inner_margin(Margin::symmetric(8.0, 4.0))
+                                                .show(ui, |ui| {
+                                                    ui.horizontal(|ui| {
+                                                        let (dot_r, _) = ui.allocate_exact_size(
+                                                            Vec2::splat(10.0),
+                                                            egui::Sense::hover(),
+                                                        );
+                                                        ui.painter().circle_filled(
+                                                            dot_r.center(),
+                                                            5.0,
+                                                            dot_color,
+                                                        );
+                                                        ui.painter().circle_stroke(
+                                                            dot_r.center(),
+                                                            5.0,
+                                                            Stroke::new(1.0_f32, pal.ink_muted),
+                                                        );
+                                                        ui.label(
+                                                            RichText::new(short)
+                                                                .size(11.5)
+                                                                .strong()
+                                                                .color(if selected {
+                                                                    pal.ink
+                                                                } else {
+                                                                    pal.ink_muted
+                                                                }),
+                                                        );
+                                                    });
+                                                })
+                                                .response
+                                                .interact(egui::Sense::click());
+                                            if resp.clicked() {
+                                                self.save.theme = t;
+                                            }
+                                        }
+                                    });
                                 });
                         });
                     });
@@ -375,7 +428,8 @@ impl eframe::App for GitMonApp {
                         };
                         Frame::none()
                             .fill(bg)
-                            .stroke(Stroke::new(2.0_f32, bd))
+                            .stroke(Stroke::new(1.5_f32, bd))
+                            .rounding(Rounding::same(10.0))
                             .inner_margin(Margin::symmetric(14.0, 10.0))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
@@ -541,7 +595,8 @@ impl GitMonApp {
     ) {
         Frame::none()
             .fill(pal.surface_soft)
-            .stroke(Stroke::new(2.0_f32, pal.border_strong))
+            .stroke(Stroke::new(1.5_f32, pal.border_strong))
+            .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(22.0))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -589,18 +644,18 @@ impl GitMonApp {
                     let (bar_rect, _) =
                         ui.allocate_exact_size(Vec2::new(bar_w, 14.0), egui::Sense::hover());
                     ui.painter()
-                        .rect_filled(bar_rect, Rounding::ZERO, pal.surface);
+                        .rect_filled(bar_rect, Rounding::same(7.0), pal.surface);
                     ui.painter().rect_stroke(
                         bar_rect,
-                        Rounding::ZERO,
-                        Stroke::new(2.0_f32, pal.border_strong),
+                        Rounding::same(7.0),
+                        Stroke::new(1.5_f32, pal.border_strong),
                     );
                     let inner = bar_rect.shrink(3.0);
                     let fill = Rect::from_min_size(
                         inner.min,
                         Vec2::new(inner.width() * pct, inner.height()),
                     );
-                    ui.painter().rect_filled(fill, Rounding::ZERO, pal.accent);
+                    ui.painter().rect_filled(fill, Rounding::same(4.0), pal.accent);
                 });
             });
     }
@@ -734,7 +789,8 @@ impl GitMonApp {
 
                         Frame::none()
                             .fill(bg)
-                            .stroke(Stroke::new(2.0_f32, bd))
+                            .stroke(Stroke::new(1.5_f32, bd))
+                            .rounding(Rounding::same(12.0))
                             .inner_margin(Margin::same(10.0))
                             .show(&mut row_cols[idx], |ui| {
                                 ui.set_width(ui.available_width());
@@ -797,16 +853,16 @@ fn apply_theme(ctx: &egui::Context, pal: &Palette, dark: bool) {
     visuals.widgets.noninteractive.bg_fill = pal.surface;
     visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.5_f32, pal.border);
     visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, pal.ink);
-    visuals.widgets.noninteractive.rounding = Rounding::ZERO;
+    visuals.widgets.noninteractive.rounding = Rounding::same(10.0);
     visuals.widgets.inactive.bg_fill = pal.surface;
-    visuals.widgets.inactive.bg_stroke = Stroke::new(2.0_f32, pal.border_strong);
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.5_f32, pal.border_strong);
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, pal.ink);
-    visuals.widgets.inactive.rounding = Rounding::ZERO;
+    visuals.widgets.inactive.rounding = Rounding::same(10.0);
     visuals.widgets.hovered.bg_fill = pal.surface_soft;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(2.0_f32, pal.ink);
-    visuals.widgets.hovered.rounding = Rounding::ZERO;
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.5_f32, pal.ink);
+    visuals.widgets.hovered.rounding = Rounding::same(10.0);
     visuals.widgets.active.bg_fill = pal.surface_tint;
-    visuals.widgets.active.rounding = Rounding::ZERO;
+    visuals.widgets.active.rounding = Rounding::same(10.0);
     visuals.selection.bg_fill = pal.surface_tint;
     visuals.selection.stroke = Stroke::new(1.5_f32, pal.accent_dark);
     ctx.set_visuals(visuals);
@@ -815,7 +871,8 @@ fn apply_theme(ctx: &egui::Context, pal: &Palette, dark: bool) {
 fn card_frame(fill: Color32, pal: &Palette) -> Frame {
     Frame::none()
         .fill(fill)
-        .stroke(Stroke::new(2.0_f32, pal.border))
+        .stroke(Stroke::new(1.5_f32, pal.border))
+        .rounding(Rounding::same(16.0))
         .inner_margin(Margin::same(20.0))
 }
 
@@ -830,8 +887,8 @@ fn pixel_btn(ui: &mut egui::Ui, label: &str, primary: bool, pal: &Palette) -> eg
                 .color(pal.ink),
         )
         .fill(pal.surface)
-        .stroke(Stroke::new(2.0_f32, pal.border_strong))
-        .rounding(Rounding::ZERO)
+        .stroke(Stroke::new(1.5_f32, pal.border_strong))
+        .rounding(Rounding::same(10.0))
         .min_size(Vec2::new(0.0, 34.0))
     };
     ui.add(widget)
@@ -846,8 +903,8 @@ fn primary_button_widget<'a>(label: &'a str, pal: &Palette) -> egui::Button<'a> 
             .color(pal.accent_ink),
     )
     .fill(pal.accent)
-    .stroke(Stroke::new(2.0_f32, pal.accent_dark))
-    .rounding(Rounding::ZERO)
+    .stroke(Stroke::new(1.5_f32, pal.accent_dark))
+    .rounding(Rounding::same(10.0))
     .min_size(Vec2::new(0.0, 36.0))
 }
 
@@ -855,6 +912,7 @@ fn tag_pill(ui: &mut egui::Ui, text: &str, pal: &Palette) {
     Frame::none()
         .fill(pal.surface_soft)
         .stroke(Stroke::new(1.5_f32, pal.border))
+        .rounding(Rounding::same(8.0))
         .inner_margin(Margin::symmetric(8.0, 4.0))
         .show(ui, |ui| {
             ui.label(RichText::new(text).size(11.0).color(pal.ink_muted));
@@ -864,7 +922,8 @@ fn tag_pill(ui: &mut egui::Ui, text: &str, pal: &Palette) {
 fn stat_box(ui: &mut egui::Ui, name: &str, val: u32, pal: &Palette) {
     Frame::none()
         .fill(pal.surface_soft)
-        .stroke(Stroke::new(2.0_f32, pal.border))
+        .stroke(Stroke::new(1.5_f32, pal.border))
+        .rounding(Rounding::same(10.0))
         .inner_margin(Margin::symmetric(12.0, 8.0))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
