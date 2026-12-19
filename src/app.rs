@@ -1,6 +1,7 @@
 use crate::creature::{hatch_creature, sync_creature_with_github};
 use crate::github::{fetch_github_snapshot, parse_github_url, GitHubTarget};
 use crate::models::{Creature, EvolutionStage, GitHubSnapshot, SaveData, ThemeKind};
+use crate::sound::{SfxEvent, SoundEngine};
 use crate::stages::{draw_stage_image, StageTextures};
 use crate::storage::{load_save, persist_save};
 use eframe::egui::{
@@ -120,6 +121,7 @@ enum AsyncResult {
 pub struct GitMonApp {
     save: SaveData,
     textures: StageTextures,
+    sound: SoundEngine,
     github_input: String,
     nickname_input: String,
     rename_input: String,
@@ -154,6 +156,7 @@ impl GitMonApp {
         Self {
             save,
             textures,
+            sound: SoundEngine::new(),
             github_input: String::new(),
             nickname_input: String::new(),
             rename_input,
@@ -232,6 +235,7 @@ impl GitMonApp {
                     self.save.creature = Some(creature);
                     self.nickname_input.clear();
                     let _ = persist_save(&self.save);
+                    self.sound.play(self.save.sfx_enabled, SfxEvent::Hatch);
                     self.status_msg = Some((msg, false));
                 }
                 AsyncResult::Synced { snapshot } => {
@@ -248,10 +252,15 @@ impl GitMonApp {
                             )
                         };
                         let _ = persist_save(&self.save);
+                        self.sound.play(
+                            self.save.sfx_enabled,
+                            if evolved { SfxEvent::Evolve } else { SfxEvent::Sync },
+                        );
                         self.status_msg = Some((msg, false));
                     }
                 }
                 AsyncResult::Error(e) => {
+                    self.sound.play(self.save.sfx_enabled, SfxEvent::Error);
                     self.status_msg = Some((e, true));
                 }
             }
@@ -269,6 +278,7 @@ impl GitMonApp {
             c.nickname = new_name.clone();
             self.rename_input = new_name.clone();
             let _ = persist_save(&self.save);
+            self.sound.play(self.save.sfx_enabled, SfxEvent::Click);
             self.status_msg = Some((format!("Renamed your GitMon to {}!", new_name), false));
         }
     }
@@ -410,10 +420,49 @@ impl eframe::App for GitMonApp {
                                                 .interact(egui::Sense::click());
                                             if resp.clicked() {
                                                 self.save.theme = t;
+                                                self.sound.play(self.save.sfx_enabled, SfxEvent::Click);
                                             }
                                         }
                                     });
                                 });
+
+                            ui.add_space(6.0);
+                            let sfx_bg = if self.save.sfx_enabled {
+                                pal.surface_tint
+                            } else {
+                                pal.surface
+                            };
+                            let sfx_bd = if self.save.sfx_enabled {
+                                pal.border_strong
+                            } else {
+                                pal.border
+                            };
+                            let sfx_label = if self.save.sfx_enabled { "SFX: ON" } else { "SFX: OFF" };
+                            let sfx_resp = Frame::none()
+                                .fill(sfx_bg)
+                                .stroke(Stroke::new(1.5_f32, sfx_bd))
+                                .rounding(Rounding::same(20.0))
+                                .inner_margin(Margin::symmetric(12.0, 6.0))
+                                .show(ui, |ui| {
+                                    ui.label(
+                                        RichText::new(sfx_label)
+                                            .family(FontFamily::Monospace)
+                                            .size(11.5)
+                                            .strong()
+                                            .color(if self.save.sfx_enabled {
+                                                pal.ink
+                                            } else {
+                                                pal.ink_muted
+                                            }),
+                                    );
+                                })
+                                .response
+                                .interact(egui::Sense::click());
+                            if sfx_resp.clicked() {
+                                self.save.sfx_enabled = !self.save.sfx_enabled;
+                                let _ = persist_save(&self.save);
+                                self.sound.play(self.save.sfx_enabled, SfxEvent::Click);
+                            }
                         });
                     });
 

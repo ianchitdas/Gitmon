@@ -10,24 +10,6 @@ pub enum ThemeKind {
     SakuraBerry,
 }
 
-impl ThemeKind {
-    pub fn label(&self) -> &'static str {
-        match self {
-            ThemeKind::CyanAqua => "GitMon Cyan",
-            ThemeKind::ArcadeNight => "Arcade Night",
-            ThemeKind::PastelMint => "Pastel Mint",
-            ThemeKind::SakuraBerry => "Sakura Berry",
-        }
-    }
-
-    pub const ALL: [ThemeKind; 4] = [
-        ThemeKind::CyanAqua,
-        ThemeKind::ArcadeNight,
-        ThemeKind::PastelMint,
-        ThemeKind::SakuraBerry,
-    ];
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum EvolutionStage {
@@ -151,9 +133,25 @@ pub struct Creature {
     pub hatched_at: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SaveData {
     #[serde(default)]
     pub theme: ThemeKind,
+    #[serde(default = "default_true")]
+    pub sfx_enabled: bool,
     pub creature: Option<Creature>,
+}
+
+impl Default for SaveData {
+    fn default() -> Self {
+        Self {
+            theme: ThemeKind::default(),
+            sfx_enabled: true,
+            creature: None,
+        }
+    }
 }

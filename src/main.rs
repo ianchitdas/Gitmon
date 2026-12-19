@@ -4,6 +4,7 @@ mod app;
 mod creature;
 mod github;
 mod models;
+mod sound;
 mod stages;
 mod storage;
 

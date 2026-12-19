@@ -15,6 +15,7 @@ pub fn load_save() -> SaveData {
 
     SaveData {
         theme: ThemeKind::default(),
+        sfx_enabled: true,
         creature: None,
     }
 }
