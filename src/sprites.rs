@@ -290,19 +290,43 @@ pub fn draw_pixel_sprite(
     shiny: bool,
     bob_px: f32,
 ) {
+    draw_pixel_sprite_with_lock(painter, rect, species, stage_tier, shiny, bob_px, false);
+}
+
+pub fn draw_pixel_sprite_with_lock(
+    painter: &Painter,
+    rect: Rect,
+    species: Option<&Species>,
+    stage_tier: u8,
+    shiny: bool,
+    bob_px: f32,
+    locked: bool,
+) {
     let grid = match species {
         Some(sp) => sprite_grid(sp),
         None => EGG_GRID,
     };
-    let pal = palette_for(species, shiny);
+    let mut pal = palette_for(species, shiny);
+    if locked {
+        let sil = Color32::from_rgba_unmultiplied(90, 125, 103, 95);
+        pal = [sil, sil, sil, sil];
+    }
 
-    let px = (rect.width().min(rect.height()) / 16.0).floor().max(1.0);
+    // Grow sprite slightly with evolution stage (1 -> 78%, 2 -> 86%, 3 -> 93%, 4 -> 100%)
+    let growth = match stage_tier {
+        1 => 0.78,
+        2 => 0.86,
+        3 => 0.93,
+        _ => 1.0,
+    };
+    let base_dim = rect.width().min(rect.height()) * if species.is_some() { growth } else { 0.88 };
+    let px = (base_dim / 16.0).floor().max(1.0);
     let origin = Pos2::new(
         (rect.center().x - 8.0 * px).round(),
         (rect.center().y - 8.0 * px + bob_px).round(),
     );
 
-    if species.is_some() && stage_tier >= 2 {
+    if !locked && species.is_some() && stage_tier >= 2 {
         let aura_color = if stage_tier >= 4 {
             Color32::from_rgba_unmultiplied(230, 200, 110, 55)
         } else {
@@ -332,7 +356,7 @@ pub fn draw_pixel_sprite(
         }
     }
 
-    if species.is_some() && stage_tier >= 3 {
+    if !locked && species.is_some() && stage_tier >= 3 {
         let crown = if stage_tier >= 4 {
             Color32::from_rgb(230, 200, 110)
         } else {
@@ -347,7 +371,7 @@ pub fn draw_pixel_sprite(
         }
     }
 
-    if shiny || (species.is_some() && stage_tier >= 4) {
+    if !locked && (shiny || (species.is_some() && stage_tier >= 4)) {
         let star = Color32::from_rgb(230, 200, 110);
         painter.rect_filled(
             Rect::from_min_size(Pos2::new(origin.x + px, origin.y + 2.0 * px), Vec2::splat(px)),
@@ -361,6 +385,36 @@ pub fn draw_pixel_sprite(
             ),
             0.0,
             star,
+        );
+    }
+
+    // Draw pixel padlock overlay if locked
+    if locked {
+        let lock_c = Color32::from_rgb(31, 61, 43);
+        let lp = (px * 0.9).max(2.0);
+        let lx = (rect.center().x - 2.5 * lp).round();
+        let ly = (rect.center().y - 2.5 * lp).round();
+        // Shackle
+        painter.rect_filled(
+            Rect::from_min_size(Pos2::new(lx + lp, ly), Vec2::new(3.0 * lp, lp)),
+            0.0,
+            lock_c,
+        );
+        painter.rect_filled(
+            Rect::from_min_size(Pos2::new(lx + lp, ly + lp), Vec2::splat(lp)),
+            0.0,
+            lock_c,
+        );
+        painter.rect_filled(
+            Rect::from_min_size(Pos2::new(lx + 3.0 * lp, ly + lp), Vec2::splat(lp)),
+            0.0,
+            lock_c,
+        );
+        // Body
+        painter.rect_filled(
+            Rect::from_min_size(Pos2::new(lx, ly + 2.0 * lp), Vec2::new(5.0 * lp, 3.5 * lp)),
+            0.0,
+            lock_c,
         );
     }
 }

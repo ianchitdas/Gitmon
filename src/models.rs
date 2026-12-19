@@ -1,92 +1,112 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
-pub enum Species {
-    Ferrisaur,  // Rust
-    Pytholing,  // Python
-    Nodepuff,   // JavaScript / TypeScript
-    Gophin,     // Go
-    Segmantis,  // C / C++
-    Javalisk,   // Java / Kotlin
-    Rubygem,    // Ruby
-    Pixeltail,  // HTML / CSS
-    Swiftraptor,// Swift / Dart
-    Shellpod,   // Shell / Nix / Other
+pub enum ThemeKind {
+    #[default]
+    CyanAqua,
+    ArcadeNight,
+    PastelMint,
+    SakuraBerry,
 }
 
-impl Species {
-    pub fn display_name(&self) -> &'static str {
+impl ThemeKind {
+    pub fn label(&self) -> &'static str {
         match self {
-            Species::Ferrisaur => "Ferrisaur",
-            Species::Pytholing => "Pytholing",
-            Species::Nodepuff => "Nodepuff",
-            Species::Gophin => "Gophin",
-            Species::Segmantis => "Segmantis",
-            Species::Javalisk => "Javalisk",
-            Species::Rubygem => "Rubygem",
-            Species::Pixeltail => "Pixeltail",
-            Species::Swiftraptor => "Swiftraptor",
-            Species::Shellpod => "Shellpod",
+            ThemeKind::CyanAqua => "GitMon Cyan",
+            ThemeKind::ArcadeNight => "Arcade Night",
+            ThemeKind::PastelMint => "Pastel Mint",
+            ThemeKind::SakuraBerry => "Sakura Berry",
         }
     }
 
-    pub fn element_type(&self) -> &'static str {
-        match self {
-            Species::Ferrisaur => "IRON / MOSS",
-            Species::Pytholing => "FLORA / SAGE",
-            Species::Nodepuff => "VOLT / EVENT",
-            Species::Gophin => "AQUA / STREAM",
-            Species::Segmantis => "STEEL / KERNEL",
-            Species::Javalisk => "STONE / BYTE",
-            Species::Rubygem => "PRISM / GEM",
-            Species::Pixeltail => "PASTEL / DOM",
-            Species::Swiftraptor => "WIND / AERO",
-            Species::Shellpod => "EARTH / POSIX",
-        }
-    }
-
-    pub fn lore(&self) -> &'static str {
-        match self {
-            Species::Ferrisaur => "An armored moss crab forged in zero-cost abstractions. Never drops a reference.",
-            Species::Pytholing => "A serene leaf serpent that coils around clean whitespace and readable logic.",
-            Species::Nodepuff => "A bouncy spark sprite powered by non-blocking loops and callbacks.",
-            Species::Gophin => "A nimble stream otter that juggles lightweight channels with ease.",
-            Species::Segmantis => "A razor-sharp mantis operating directly on bare metal and raw pointers.",
-            Species::Javalisk => "A steadfast wyvern whose scales compile once and run anywhere.",
-            Species::Rubygem => "A crystalline kitsune crafted for developer joy and expressive syntax.",
-            Species::Pixeltail => "A pastel gecko that paints layouts and pixels across every viewport.",
-            Species::Swiftraptor => "A swift aero-finch gliding smoothly across native frames.",
-            Species::Shellpod => "An ancient terminal tortoise carrying dotfiles on its shell.",
-        }
-    }
+    pub const ALL: [ThemeKind; 4] = [
+        ThemeKind::CyanAqua,
+        ThemeKind::ArcadeNight,
+        ThemeKind::PastelMint,
+        ThemeKind::SakuraBerry,
+    ];
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum EvolutionStage {
-    Sproutling, // Stage 1
-    Adept,      // Stage 2
-    Elder,      // Stage 3
-    Apex,       // Stage 4
+    Egg,
+    Hatchling,
+    Child,
+    Young,
+    Adolescent,
+    Adult,
+    Advanced,
+    Elite,
+    Legendary,
+    Ultimate,
 }
 
 impl EvolutionStage {
-    pub fn label(&self) -> &'static str {
+    pub const ALL: [EvolutionStage; 10] = [
+        EvolutionStage::Egg,
+        EvolutionStage::Hatchling,
+        EvolutionStage::Child,
+        EvolutionStage::Young,
+        EvolutionStage::Adolescent,
+        EvolutionStage::Adult,
+        EvolutionStage::Advanced,
+        EvolutionStage::Elite,
+        EvolutionStage::Legendary,
+        EvolutionStage::Ultimate,
+    ];
+
+    pub fn index(&self) -> usize {
         match self {
-            EvolutionStage::Sproutling => "STAGE I · SPROUTLING",
-            EvolutionStage::Adept => "STAGE II · ADEPT",
-            EvolutionStage::Elder => "STAGE III · ELDER",
-            EvolutionStage::Apex => "STAGE IV · APEX",
+            EvolutionStage::Egg => 0,
+            EvolutionStage::Hatchling => 1,
+            EvolutionStage::Child => 2,
+            EvolutionStage::Young => 3,
+            EvolutionStage::Adolescent => 4,
+            EvolutionStage::Adult => 5,
+            EvolutionStage::Advanced => 6,
+            EvolutionStage::Elite => 7,
+            EvolutionStage::Legendary => 8,
+            EvolutionStage::Ultimate => 9,
         }
     }
 
     pub fn tier(&self) -> u8 {
+        (self.index() + 1) as u8
+    }
+
+    pub fn short_name(&self) -> &'static str {
         match self {
-            EvolutionStage::Sproutling => 1,
-            EvolutionStage::Adept => 2,
-            EvolutionStage::Elder => 3,
-            EvolutionStage::Apex => 4,
+            EvolutionStage::Egg => "Egg",
+            EvolutionStage::Hatchling => "Hatchling",
+            EvolutionStage::Child => "Child",
+            EvolutionStage::Young => "Young",
+            EvolutionStage::Adolescent => "Adolescent",
+            EvolutionStage::Adult => "Adult",
+            EvolutionStage::Advanced => "Advanced",
+            EvolutionStage::Elite => "Elite",
+            EvolutionStage::Legendary => "Legendary",
+            EvolutionStage::Ultimate => "Ultimate",
+        }
+    }
+
+    pub fn label(&self) -> String {
+        format!("STAGE {} · {}", self.tier(), self.short_name().to_uppercase())
+    }
+
+    pub fn unlock_xp(&self) -> u32 {
+        match self {
+            EvolutionStage::Egg => 0,
+            EvolutionStage::Hatchling => 20,
+            EvolutionStage::Child => 120,
+            EvolutionStage::Young => 280,
+            EvolutionStage::Adolescent => 500,
+            EvolutionStage::Adult => 850,
+            EvolutionStage::Advanced => 1300,
+            EvolutionStage::Elite => 1900,
+            EvolutionStage::Legendary => 2800,
+            EvolutionStage::Ultimate => 4000,
         }
     }
 }
@@ -110,6 +130,8 @@ pub struct GitHubSnapshot {
     pub followers: u32,
     pub total_stars: u32,
     pub total_forks: u32,
+    #[serde(default)]
+    pub total_commits: u32,
     pub primary_language: String,
     pub languages: Vec<(String, u32)>,
     pub account_age_years: u32,
@@ -120,43 +142,18 @@ pub struct GitHubSnapshot {
 pub struct Creature {
     pub id: String,
     pub nickname: String,
-    pub species: Species,
     pub stage: EvolutionStage,
     pub level: u32,
     pub xp: u32,
     pub next_stage_xp: Option<u32>,
-    pub shiny: bool,
     pub stats: CreatureStats,
-    pub original_trainer: String,
-    pub current_trainer: String,
-    pub trade_count: u32,
     pub github: GitHubSnapshot,
     pub hatched_at: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TradeListing {
-    pub listing_id: String,
-    pub trainer_name: String,
-    pub looking_for: String,
-    pub creature: Creature,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TradeHistoryEntry {
-    pub timestamp: String,
-    pub sent_name: String,
-    pub sent_species: Species,
-    pub received_name: String,
-    pub received_species: Species,
-    pub partner: String,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SaveData {
-    pub trainer_name: String,
-    pub active_creature_id: Option<String>,
-    pub collection: Vec<Creature>,
-    pub trade_board: Vec<TradeListing>,
-    pub trade_history: Vec<TradeHistoryEntry>,
+    #[serde(default)]
+    pub theme: ThemeKind,
+    pub creature: Option<Creature>,
 }

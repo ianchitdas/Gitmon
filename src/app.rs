@@ -1,38 +1,109 @@
-use crate::creature::{compute_stats, hatch_creature, level_from_xp, stage_from_xp, sync_creature_with_github};
+use crate::creature::{hatch_creature, sync_creature_with_github};
 use crate::github::{fetch_github_snapshot, parse_github_url, GitHubTarget};
-use crate::models::{Creature, GitHubSnapshot, SaveData, TradeHistoryEntry, TradeListing};
-use crate::sprites::draw_pixel_sprite;
+use crate::models::{Creature, EvolutionStage, GitHubSnapshot, SaveData, ThemeKind};
+use crate::stages::{draw_stage_image, StageTextures};
 use crate::storage::{load_save, persist_save};
-use crate::trade::{export_trade_code, import_trade_code};
-use chrono::Utc;
 use eframe::egui::{
-    self, Align, Color32, FontFamily, Frame, Layout, Margin, RichText, Rounding, ScrollArea, Stroke,
-    Vec2,
+    self, Align, Color32, FontFamily, Frame, Layout, Margin, Rect, RichText, Rounding, ScrollArea,
+    Stroke, Vec2,
 };
 use std::sync::mpsc::{self, Receiver, Sender};
 
-const BG: Color32 = Color32::from_rgb(246, 251, 247);
-const BG_DOT: Color32 = Color32::from_rgb(221, 239, 226);
-const SURFACE: Color32 = Color32::WHITE;
-const SURFACE_SOFT: Color32 = Color32::from_rgb(237, 247, 239);
-const SURFACE_MINT: Color32 = Color32::from_rgb(223, 241, 228);
-const BORDER: Color32 = Color32::from_rgb(182, 217, 192);
-const BORDER_STRONG: Color32 = Color32::from_rgb(110, 173, 132);
-const INK: Color32 = Color32::from_rgb(31, 61, 43);
-const INK_MUTED: Color32 = Color32::from_rgb(90, 125, 103);
-const ACCENT: Color32 = Color32::from_rgb(126, 200, 152);
-const ACCENT_DARK: Color32 = Color32::from_rgb(79, 153, 107);
-const SHINY_GOLD: Color32 = Color32::from_rgb(230, 200, 110);
-const SHINY_BG: Color32 = Color32::from_rgb(255, 249, 223);
-const ERR_BG: Color32 = Color32::from_rgb(253, 240, 240);
-const ERR_BORDER: Color32 = Color32::from_rgb(217, 124, 124);
-const ERR_INK: Color32 = Color32::from_rgb(107, 41, 41);
+#[derive(Clone, Copy)]
+struct Palette {
+    bg: Color32,
+    bg_dot: Color32,
+    surface: Color32,
+    surface_soft: Color32,
+    surface_tint: Color32,
+    border: Color32,
+    border_strong: Color32,
+    ink: Color32,
+    ink_muted: Color32,
+    accent: Color32,
+    accent_dark: Color32,
+    accent_ink: Color32,
+    badge_gold: Color32,
+    err_bg: Color32,
+    err_border: Color32,
+    err_ink: Color32,
+}
 
-#[derive(PartialEq, Eq, Clone, Copy)]
-enum Tab {
-    Lab,
-    Dex,
-    Trade,
+fn palette_for_theme(theme: &ThemeKind) -> Palette {
+    match theme {
+        ThemeKind::CyanAqua => Palette {
+            bg: Color32::from_rgb(243, 252, 254),
+            bg_dot: Color32::from_rgb(212, 242, 248),
+            surface: Color32::WHITE,
+            surface_soft: Color32::from_rgb(232, 250, 253),
+            surface_tint: Color32::from_rgb(211, 243, 250),
+            border: Color32::from_rgb(154, 224, 240),
+            border_strong: Color32::from_rgb(36, 168, 212),
+            ink: Color32::from_rgb(14, 45, 76),
+            ink_muted: Color32::from_rgb(66, 112, 148),
+            accent: Color32::from_rgb(56, 214, 242),
+            accent_dark: Color32::from_rgb(22, 148, 194),
+            accent_ink: Color32::from_rgb(10, 34, 58),
+            badge_gold: Color32::from_rgb(228, 72, 168), // GitMon berry-magenta highlight
+            err_bg: Color32::from_rgb(253, 240, 244),
+            err_border: Color32::from_rgb(217, 112, 136),
+            err_ink: Color32::from_rgb(112, 32, 52),
+        },
+        ThemeKind::ArcadeNight => Palette {
+            bg: Color32::from_rgb(14, 26, 44),
+            bg_dot: Color32::from_rgb(24, 44, 72),
+            surface: Color32::from_rgb(20, 36, 58),
+            surface_soft: Color32::from_rgb(26, 48, 76),
+            surface_tint: Color32::from_rgb(32, 62, 98),
+            border: Color32::from_rgb(52, 108, 152),
+            border_strong: Color32::from_rgb(64, 216, 244),
+            ink: Color32::from_rgb(228, 248, 255),
+            ink_muted: Color32::from_rgb(144, 198, 224),
+            accent: Color32::from_rgb(46, 212, 242),
+            accent_dark: Color32::from_rgb(24, 150, 188),
+            accent_ink: Color32::from_rgb(10, 24, 40),
+            badge_gold: Color32::from_rgb(236, 104, 188),
+            err_bg: Color32::from_rgb(66, 28, 40),
+            err_border: Color32::from_rgb(214, 104, 132),
+            err_ink: Color32::from_rgb(252, 214, 224),
+        },
+        ThemeKind::PastelMint => Palette {
+            bg: Color32::from_rgb(246, 251, 247),
+            bg_dot: Color32::from_rgb(221, 239, 226),
+            surface: Color32::WHITE,
+            surface_soft: Color32::from_rgb(237, 247, 239),
+            surface_tint: Color32::from_rgb(223, 241, 228),
+            border: Color32::from_rgb(182, 217, 192),
+            border_strong: Color32::from_rgb(110, 173, 132),
+            ink: Color32::from_rgb(31, 61, 43),
+            ink_muted: Color32::from_rgb(90, 125, 103),
+            accent: Color32::from_rgb(126, 200, 152),
+            accent_dark: Color32::from_rgb(79, 153, 107),
+            accent_ink: Color32::from_rgb(19, 44, 29),
+            badge_gold: Color32::from_rgb(79, 153, 107),
+            err_bg: Color32::from_rgb(253, 240, 240),
+            err_border: Color32::from_rgb(217, 124, 124),
+            err_ink: Color32::from_rgb(107, 41, 41),
+        },
+        ThemeKind::SakuraBerry => Palette {
+            bg: Color32::from_rgb(253, 246, 250),
+            bg_dot: Color32::from_rgb(244, 222, 236),
+            surface: Color32::WHITE,
+            surface_soft: Color32::from_rgb(251, 239, 246),
+            surface_tint: Color32::from_rgb(246, 222, 236),
+            border: Color32::from_rgb(232, 186, 214),
+            border_strong: Color32::from_rgb(206, 84, 156),
+            ink: Color32::from_rgb(60, 32, 52),
+            ink_muted: Color32::from_rgb(132, 92, 118),
+            accent: Color32::from_rgb(234, 146, 198),
+            accent_dark: Color32::from_rgb(186, 74, 142),
+            accent_ink: Color32::from_rgb(48, 18, 38),
+            badge_gold: Color32::from_rgb(186, 74, 142),
+            err_bg: Color32::from_rgb(253, 236, 238),
+            err_border: Color32::from_rgb(217, 124, 124),
+            err_ink: Color32::from_rgb(107, 41, 41),
+        },
+    }
 }
 
 enum AsyncResult {
@@ -41,7 +112,6 @@ enum AsyncResult {
         nickname: String,
     },
     Synced {
-        creature_id: String,
         snapshot: GitHubSnapshot,
     },
     Error(String),
@@ -49,14 +119,10 @@ enum AsyncResult {
 
 pub struct GitMonApp {
     save: SaveData,
-    tab: Tab,
+    textures: StageTextures,
     github_input: String,
     nickname_input: String,
-    export_code: String,
-    import_code: String,
-    selected_board_offer_id: Option<String>,
-    selected_export_id: Option<String>,
-    selected_import_offer_id: Option<String>,
+    rename_input: String,
     status_msg: Option<(String, bool)>,
     busy: bool,
     rt: tokio::runtime::Runtime,
@@ -67,12 +133,16 @@ pub struct GitMonApp {
 
 impl GitMonApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        apply_pastel_theme(&cc.egui_ctx);
         let save = load_save();
-        let active = save
-            .active_creature_id
-            .clone()
-            .or_else(|| save.collection.first().map(|c| c.id.clone()));
+        let pal = palette_for_theme(&save.theme);
+        apply_theme(&cc.egui_ctx, &pal, matches!(save.theme, ThemeKind::ArcadeNight));
+        let textures = StageTextures::load(&cc.egui_ctx);
+
+        let rename_input = save
+            .creature
+            .as_ref()
+            .map(|c| c.nickname.clone())
+            .unwrap_or_default();
 
         let rt = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -83,49 +153,16 @@ impl GitMonApp {
 
         Self {
             save,
-            tab: Tab::Lab,
+            textures,
             github_input: String::new(),
             nickname_input: String::new(),
-            export_code: String::new(),
-            import_code: String::new(),
-            selected_board_offer_id: active.clone(),
-            selected_export_id: active,
-            selected_import_offer_id: None,
+            rename_input,
             status_msg: None,
             busy: false,
             rt,
             http: reqwest::Client::new(),
             tx,
             rx,
-        }
-    }
-
-    fn active_creature(&self) -> Option<&Creature> {
-        self.save
-            .active_creature_id
-            .as_ref()
-            .and_then(|id| self.save.collection.iter().find(|c| &c.id == id))
-            .or_else(|| self.save.collection.first())
-    }
-
-    fn sync_trade_selections(&mut self) {
-        let valid = |id: &Option<String>, col: &[Creature]| {
-            id.as_ref().is_some_and(|i| col.iter().any(|c| &c.id == i))
-        };
-        let fallback = self
-            .save
-            .active_creature_id
-            .clone()
-            .or_else(|| self.save.collection.first().map(|c| c.id.clone()));
-
-        if !valid(&self.selected_board_offer_id, &self.save.collection) {
-            self.selected_board_offer_id = fallback.clone();
-        }
-        if !valid(&self.selected_export_id, &self.save.collection) {
-            self.selected_export_id = fallback;
-        }
-        if !valid(&self.selected_import_offer_id, &self.save.collection) {
-            self.selected_import_offer_id = None;
         }
     }
 
@@ -156,7 +193,6 @@ impl GitMonApp {
     fn start_sync(&mut self, creature: &Creature) {
         self.busy = true;
         self.status_msg = None;
-        let creature_id = creature.id.clone();
         let target = GitHubTarget {
             username: creature.github.username.clone(),
             repo: creature.github.target_repo.clone(),
@@ -166,10 +202,7 @@ impl GitMonApp {
         self.rt.spawn(async move {
             match fetch_github_snapshot(&http, &target).await {
                 Ok(snapshot) => {
-                    let _ = tx.send(AsyncResult::Synced {
-                        creature_id,
-                        snapshot,
-                    });
+                    let _ = tx.send(AsyncResult::Synced { snapshot });
                 }
                 Err(e) => {
                     let _ = tx.send(AsyncResult::Error(e));
@@ -183,44 +216,36 @@ impl GitMonApp {
             self.busy = false;
             match msg {
                 AsyncResult::Hatched { snapshot, nickname } => {
-                    if self.save.trainer_name == "Player-1" {
-                        self.save.trainer_name = snapshot.username.clone();
-                    }
-                    let mut creature = hatch_creature(snapshot, &self.save.trainer_name);
+                    let mut creature = hatch_creature(snapshot);
                     let nick = nickname.trim();
                     if !nick.is_empty() {
                         creature.nickname = nick.chars().take(28).collect();
                     }
                     let msg = format!(
-                        "Hatched {} ({})!",
-                        creature.nickname, creature.github.primary_language
+                        "Loaded {}! Stage: {} ({} commits · {} XP)",
+                        creature.nickname,
+                        creature.stage.short_name(),
+                        creature.github.total_commits,
+                        creature.xp
                     );
-                    let id = creature.id.clone();
-                    self.save.collection.insert(0, creature);
-                    self.save.active_creature_id = Some(id);
+                    self.rename_input = creature.nickname.clone();
+                    self.save.creature = Some(creature);
                     self.nickname_input.clear();
-                    self.tab = Tab::Lab;
-                    self.sync_trade_selections();
                     let _ = persist_save(&self.save);
                     self.status_msg = Some((msg, false));
                 }
-                AsyncResult::Synced {
-                    creature_id,
-                    snapshot,
-                } => {
-                    if let Some(c) = self
-                        .save
-                        .collection
-                        .iter_mut()
-                        .find(|c| c.id == creature_id)
-                    {
+                AsyncResult::Synced { snapshot } => {
+                    if let Some(c) = self.save.creature.as_mut() {
                         let prev = c.stage.clone();
                         sync_creature_with_github(c, snapshot);
                         let evolved = c.stage != prev;
                         let msg = if evolved {
                             format!("{} EVOLVED to {}!", c.nickname, c.stage.label())
                         } else {
-                            format!("Synced @{}: {} XP.", c.github.username, c.xp)
+                            format!(
+                                "Synced @{}: {} commits · {} XP.",
+                                c.github.username, c.github.total_commits, c.xp
+                            )
                         };
                         let _ = persist_save(&self.save);
                         self.status_msg = Some((msg, false));
@@ -233,124 +258,18 @@ impl GitMonApp {
         }
     }
 
-    fn execute_board_trade(&mut self, listing_id: &str) {
-        let Some(my_id) = self.selected_board_offer_id.clone() else {
-            self.status_msg = Some(("Hatch a creature first to trade.".into(), true));
+    fn apply_rename(&mut self) {
+        let trimmed = self.rename_input.trim();
+        if trimmed.is_empty() {
+            self.status_msg = Some(("Please enter a name for your GitMon.".into(), true));
             return;
-        };
-        let Some(my_pos) = self.save.collection.iter().position(|c| c.id == my_id) else {
-            self.status_msg = Some(("Selected creature not found.".into(), true));
-            return;
-        };
-        let Some(board_pos) = self
-            .save
-            .trade_board
-            .iter()
-            .position(|l| l.listing_id == listing_id)
-        else {
-            return;
-        };
-
-        let mut my_creature = self.save.collection.remove(my_pos);
-        let mut listing = self.save.trade_board.remove(board_pos);
-        let trainer = self.save.trainer_name.clone();
-        let partner = listing.trainer_name.clone();
-
-        listing.creature.current_trainer = trainer;
-        listing.creature.trade_count = listing.creature.trade_count.saturating_add(1);
-        listing.creature.xp = listing.creature.xp.saturating_add(150);
-        let (stage, next_xp) = stage_from_xp(listing.creature.xp);
-        listing.creature.stage = stage;
-        listing.creature.next_stage_xp = next_xp;
-        listing.creature.level = level_from_xp(listing.creature.xp);
-        listing.creature.stats = compute_stats(
-            &listing.creature.github,
-            &listing.creature.stage,
-            listing.creature.shiny,
-        );
-
-        my_creature.current_trainer = partner.clone();
-        my_creature.trade_count = my_creature.trade_count.saturating_add(1);
-
-        let received = listing.creature.clone();
-        self.save.trade_history.insert(
-            0,
-            TradeHistoryEntry {
-                timestamp: Utc::now().to_rfc3339(),
-                sent_name: my_creature.nickname.clone(),
-                sent_species: my_creature.species.clone(),
-                received_name: received.nickname.clone(),
-                received_species: received.species.clone(),
-                partner: partner.clone(),
-            },
-        );
-        self.save.trade_board.push(TradeListing {
-            listing_id: format!("plaza-{}", my_creature.id),
-            trainer_name: partner,
-            looking_for: "Open to trade".into(),
-            creature: my_creature,
-        });
-
-        let msg = format!("Trade complete! Received {} (+150 Trade XP).", received.nickname);
-        self.save.active_creature_id = Some(received.id.clone());
-        self.save.collection.insert(0, received);
-        self.tab = Tab::Lab;
-        self.sync_trade_selections();
-        let _ = persist_save(&self.save);
-        self.status_msg = Some((msg, false));
-    }
-
-    fn execute_export(&mut self) {
-        let Some(id) = self.selected_export_id.clone() else {
-            return;
-        };
-        if let Some(c) = self.save.collection.iter().find(|c| c.id == id) {
-            match export_trade_code(c) {
-                Ok(code) => {
-                    self.export_code = code;
-                    self.status_msg = Some((
-                        "Trade code generated! Copy and share it with another developer.".into(),
-                        false,
-                    ));
-                }
-                Err(e) => self.status_msg = Some((e, true)),
-            }
         }
-    }
-
-    fn execute_import(&mut self) {
-        let trainer = self.save.trainer_name.clone();
-        match import_trade_code(&self.import_code, &trainer) {
-            Ok(received) => {
-                if let Some(offer_id) = self.selected_import_offer_id.clone() {
-                    if let Some(pos) = self.save.collection.iter().position(|c| c.id == offer_id) {
-                        let offered = self.save.collection.remove(pos);
-                        if let Ok(ret) = export_trade_code(&offered) {
-                            self.export_code = ret;
-                        }
-                        self.save.trade_history.insert(
-                            0,
-                            TradeHistoryEntry {
-                                timestamp: Utc::now().to_rfc3339(),
-                                sent_name: offered.nickname,
-                                sent_species: offered.species,
-                                received_name: received.nickname.clone(),
-                                received_species: received.species.clone(),
-                                partner: received.original_trainer.clone(),
-                            },
-                        );
-                    }
-                }
-                let msg = format!("Received {} (+150 Trade XP)!", received.nickname);
-                self.save.active_creature_id = Some(received.id.clone());
-                self.save.collection.insert(0, received);
-                self.import_code.clear();
-                self.tab = Tab::Lab;
-                self.sync_trade_selections();
-                let _ = persist_save(&self.save);
-                self.status_msg = Some((msg, false));
-            }
-            Err(e) => self.status_msg = Some((e, true)),
+        let new_name: String = trimmed.chars().take(28).collect();
+        if let Some(c) = self.save.creature.as_mut() {
+            c.nickname = new_name.clone();
+            self.rename_input = new_name.clone();
+            let _ = persist_save(&self.save);
+            self.status_msg = Some((format!("Renamed your GitMon to {}!", new_name), false));
         }
     }
 }
@@ -358,14 +277,19 @@ impl GitMonApp {
 impl eframe::App for GitMonApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_async();
-        ctx.request_repaint_after(std::time::Duration::from_millis(200));
+        ctx.request_repaint_after(std::time::Duration::from_millis(120));
 
+        let pal = palette_for_theme(&self.save.theme);
         let bob_px = (((ctx.input(|i| i.time) * 2.5).sin() * 3.0).round()) as f32;
+        let prev_theme = self.save.theme.clone();
+
+        let win_w = ctx.screen_rect().width();
+        let outer_pad = if win_w < 600.0 { 14.0 } else { 24.0 };
 
         egui::CentralPanel::default()
-            .frame(Frame::none().fill(BG).inner_margin(Margin::same(28.0)))
+            .frame(Frame::none().fill(pal.bg).inner_margin(Margin::same(outer_pad)))
             .show(ctx, |ui| {
-                // Subtle pastel dot grid background
+                // Subtle pastel dot grid background across entire window
                 let screen = ui.max_rect();
                 let painter = ui.painter();
                 let mut y = screen.top() + 8.0;
@@ -373,727 +297,574 @@ impl eframe::App for GitMonApp {
                     let mut x = screen.left() + 8.0;
                     while x < screen.right() {
                         painter.rect_filled(
-                            egui::Rect::from_min_size(egui::pos2(x, y), Vec2::splat(2.0)),
+                            Rect::from_min_size(egui::pos2(x, y), Vec2::splat(2.0)),
                             0.0,
-                            BG_DOT,
+                            pal.bg_dot,
                         );
                         x += 22.0;
                     }
                     y += 22.0;
                 }
 
-                ScrollArea::vertical().show(ui, |ui| {
-                    ui.set_max_width(920.0);
+                ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    let content_w = ui.available_width();
+                    let is_narrow = content_w < 660.0;
 
                     // Top bar
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         let (badge_rect, _) =
                             ui.allocate_exact_size(Vec2::splat(42.0), egui::Sense::hover());
                         ui.painter()
-                            .rect_filled(badge_rect, Rounding::ZERO, SURFACE_MINT);
+                            .rect_filled(badge_rect, Rounding::ZERO, pal.surface_tint);
                         ui.painter().rect_stroke(
                             badge_rect,
                             Rounding::ZERO,
-                            Stroke::new(2.0, BORDER_STRONG),
+                            Stroke::new(2.0_f32, pal.border_strong),
                         );
-                        draw_pixel_sprite(
-                            ui.painter(),
-                            badge_rect.shrink(4.0),
-                            Some(&crate::models::Species::Ferrisaur),
-                            2,
-                            false,
-                            0.0,
-                        );
+                        if let Some(icon_tex) = &self.textures.icon {
+                            draw_stage_image(
+                                ui.painter(),
+                                badge_rect.shrink(4.0),
+                                icon_tex,
+                                0.0,
+                                false,
+                                pal.ink,
+                            );
+                        }
 
-                        ui.add_space(10.0);
+                        ui.add_space(8.0);
                         ui.vertical(|ui| {
                             ui.label(
                                 RichText::new("GITMON")
                                     .family(FontFamily::Monospace)
                                     .size(20.0)
                                     .strong()
-                                    .color(INK),
+                                    .color(pal.ink),
                             );
                             ui.label(
-                                RichText::new(
-                                    "Hatch & evolve pixel creatures from your GitHub journey",
-                                )
-                                .size(12.0)
-                                .color(INK_MUTED),
+                                RichText::new("Grow your pixel companion with every GitHub commit")
+                                    .size(12.0)
+                                    .color(pal.ink_muted),
                             );
                         });
 
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            if tab_button(ui, "TRADE", self.tab == Tab::Trade) {
-                                self.tab = Tab::Trade;
-                            }
-                            ui.add_space(6.0);
-                            let dex_label = format!("DEX ({})", self.save.collection.len());
-                            if tab_button(ui, &dex_label, self.tab == Tab::Dex) {
-                                self.tab = Tab::Dex;
-                            }
-                            ui.add_space(6.0);
-                            if tab_button(ui, "LAB", self.tab == Tab::Lab) {
-                                self.tab = Tab::Lab;
-                            }
+                            egui::ComboBox::from_id_salt("theme-combo")
+                                .selected_text(format!("Theme: {}", self.save.theme.label()))
+                                .width(150.0)
+                                .show_ui(ui, |ui| {
+                                    for t in ThemeKind::ALL {
+                                        ui.selectable_value(
+                                            &mut self.save.theme,
+                                            t.clone(),
+                                            t.label(),
+                                        );
+                                    }
+                                });
                         });
                     });
 
-                    ui.add_space(22.0);
+                    ui.add_space(18.0);
 
-                    // Toast / Status banner
+                    // Status toast
                     if let Some((msg, is_err)) = self.status_msg.clone() {
                         let (bg, bd, fg) = if is_err {
-                            (ERR_BG, ERR_BORDER, ERR_INK)
+                            (pal.err_bg, pal.err_border, pal.err_ink)
                         } else {
-                            (SURFACE_MINT, BORDER_STRONG, INK)
+                            (pal.surface_tint, pal.border_strong, pal.ink)
                         };
                         Frame::none()
                             .fill(bg)
-                            .stroke(Stroke::new(2.0, bd))
+                            .stroke(Stroke::new(2.0_f32, bd))
                             .inner_margin(Margin::symmetric(14.0, 10.0))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     ui.label(RichText::new(msg).color(fg).size(13.0));
                                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                        if pixel_btn(ui, "OK", false).clicked() {
+                                        if pixel_btn(ui, "OK", false, &pal).clicked() {
                                             self.status_msg = None;
                                         }
                                     });
                                 });
                             });
-                        ui.add_space(16.0);
+                        ui.add_space(14.0);
                     }
 
-                    // GitHub Hatch Input Bar
-                    ui.horizontal(|ui| {
-                        let input_w = (ui.available_width() - 320.0).max(200.0);
-                        ui.add_sized(
-                            [input_w, 36.0],
-                            egui::TextEdit::singleline(&mut self.github_input)
-                                .hint_text("Paste GitHub link (e.g. https://github.com/rust-lang)")
-                                .margin(Margin::symmetric(10.0, 8.0)),
-                        );
-                        ui.add_sized(
-                            [160.0, 36.0],
-                            egui::TextEdit::singleline(&mut self.nickname_input)
-                                .hint_text("Nickname (optional)")
-                                .margin(Margin::symmetric(10.0, 8.0)),
-                        );
-                        let label = if self.busy { "HATCHING..." } else { "HATCH EGG" };
-                        if ui
-                            .add_enabled(!self.busy, primary_button_widget(label))
-                            .clicked()
-                        {
-                            self.start_hatch(
-                                self.github_input.clone(),
-                                self.nickname_input.clone(),
+                    // Responsive GitHub Profile Input Bar
+                    if is_narrow {
+                        ui.vertical(|ui| {
+                            ui.add_sized(
+                                [ui.available_width(), 36.0],
+                                egui::TextEdit::singleline(&mut self.github_input)
+                                    .hint_text("Paste GitHub link (e.g. https://github.com/octocat)")
+                                    .margin(Margin::symmetric(10.0, 8.0)),
                             );
-                        }
-                    });
-
-                    ui.add_space(24.0);
-
-                    match self.tab {
-                        Tab::Lab => self.render_lab(ui, bob_px),
-                        Tab::Dex => self.render_dex(ui),
-                        Tab::Trade => self.render_trade(ui),
+                            ui.add_space(6.0);
+                            ui.horizontal(|ui| {
+                                let nw = (ui.available_width() - 125.0).max(100.0);
+                                ui.add_sized(
+                                    [nw, 36.0],
+                                    egui::TextEdit::singleline(&mut self.nickname_input)
+                                        .hint_text("Name your GitMon")
+                                        .margin(Margin::symmetric(10.0, 8.0)),
+                                );
+                                let label = if self.busy { "LOADING..." } else { "HATCH / LOAD" };
+                                if ui
+                                    .add_enabled(!self.busy, primary_button_widget(label, &pal))
+                                    .clicked()
+                                {
+                                    self.start_hatch(
+                                        self.github_input.clone(),
+                                        self.nickname_input.clone(),
+                                    );
+                                }
+                            });
+                        });
+                    } else {
+                        ui.horizontal(|ui| {
+                            let avail = ui.available_width();
+                            let url_w = (avail - 325.0).max(200.0);
+                            ui.add_sized(
+                                [url_w, 36.0],
+                                egui::TextEdit::singleline(&mut self.github_input)
+                                    .hint_text("Paste GitHub link (e.g. https://github.com/octocat)")
+                                    .margin(Margin::symmetric(10.0, 8.0)),
+                            );
+                            ui.add_sized(
+                                [165.0, 36.0],
+                                egui::TextEdit::singleline(&mut self.nickname_input)
+                                    .hint_text("Name your GitMon")
+                                    .margin(Margin::symmetric(10.0, 8.0)),
+                            );
+                            let label = if self.busy { "LOADING..." } else { "HATCH / LOAD" };
+                            if ui
+                                .add_enabled(!self.busy, primary_button_widget(label, &pal))
+                                .clicked()
+                            {
+                                self.start_hatch(
+                                    self.github_input.clone(),
+                                    self.nickname_input.clone(),
+                                );
+                            }
+                        });
                     }
+
+                    ui.add_space(20.0);
+                    self.render_main(ui, bob_px, &pal, content_w);
                 });
             });
+
+        if self.save.theme != prev_theme {
+            let new_pal = palette_for_theme(&self.save.theme);
+            apply_theme(ctx, &new_pal, matches!(self.save.theme, ThemeKind::ArcadeNight));
+            let _ = persist_save(&self.save);
+        }
     }
 }
 
 impl GitMonApp {
-    fn render_lab(&mut self, ui: &mut egui::Ui, bob_px: f32) {
-        let Some(active) = self.active_creature().cloned() else {
-            card_frame(SURFACE).show(ui, |ui| {
+    fn render_main(&mut self, ui: &mut egui::Ui, bob_px: f32, pal: &Palette, content_w: f32) {
+        let Some(active) = self.save.creature.clone() else {
+            card_frame(pal.surface, pal).show(ui, |ui| {
+                ui.set_width(ui.available_width());
                 ui.vertical_centered(|ui| {
-                    ui.add_space(20.0);
-                    let (egg_rect, _) =
-                        ui.allocate_exact_size(Vec2::splat(136.0), egui::Sense::hover());
-                    draw_pixel_sprite(ui.painter(), egg_rect, None, 1, false, bob_px);
                     ui.add_space(16.0);
+                    let egg_size = (content_w * 0.24).clamp(120.0, 190.0);
+                    let (egg_rect, _) =
+                        ui.allocate_exact_size(Vec2::splat(egg_size), egui::Sense::hover());
+                    draw_stage_image(
+                        ui.painter(),
+                        egg_rect,
+                        &self.textures.stages[0],
+                        bob_px,
+                        false,
+                        pal.ink,
+                    );
+                    ui.add_space(14.0);
                     ui.label(
-                        RichText::new("INSERT GITHUB LINK TO HATCH")
+                        RichText::new("PASTE YOUR GITHUB PROFILE LINK TO HATCH")
                             .family(FontFamily::Monospace)
                             .size(16.0)
                             .strong()
-                            .color(INK),
+                            .color(pal.ink),
                     );
                     ui.add_space(8.0);
                     ui.label(
                         RichText::new(
-                            "Different programming languages produce different species.\nYour repos, stars, followers, and languages power your GitMon's evolution.",
+                            "Your GitMon grows through 10 evolution stages as you commit more to GitHub.\nUnlock every stage on your coding journey!",
                         )
                         .size(13.0)
-                        .color(INK_MUTED),
+                        .color(pal.ink_muted),
                     );
                     ui.add_space(18.0);
-                    ui.horizontal(|ui| {
-                        ui.add_space((ui.available_width() - 360.0).max(0.0) / 2.0);
+                    ui.horizontal_wrapped(|ui| {
                         for (label, url) in [
+                            ("Try octocat", "https://github.com/octocat"),
+                            ("Try torvalds", "https://github.com/torvalds"),
                             ("Try rust-lang", "https://github.com/rust-lang"),
-                            ("Try python", "https://github.com/python"),
-                            ("Try vuejs", "https://github.com/vuejs"),
                         ] {
-                            if pixel_btn(ui, label, false).clicked() && !self.busy {
+                            if pixel_btn(ui, label, false, pal).clicked() && !self.busy {
                                 self.github_input = url.to_string();
-                                self.start_hatch(url.to_string(), String::new());
+                                self.start_hatch(url.to_string(), self.nickname_input.clone());
                             }
-                            ui.add_space(6.0);
                         }
                     });
-                    ui.add_space(20.0);
+                    ui.add_space(16.0);
                 });
             });
             return;
         };
 
-        ui.columns(2, |cols| {
-            // Left: Arcade Sprite Screen
-            Frame::none()
-                .fill(SURFACE_SOFT)
-                .stroke(Stroke::new(2.0, BORDER_STRONG))
-                .inner_margin(Margin::same(24.0))
-                .show(&mut cols[0], |ui| {
-                    ui.vertical_centered(|ui| {
-                        ui.horizontal(|ui| {
-                            tag_pill(ui, active.stage.label());
-                            if active.shiny {
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    Frame::none()
-                                        .fill(SHINY_BG)
-                                        .stroke(Stroke::new(2.0, SHINY_GOLD))
-                                        .inner_margin(Margin::symmetric(8.0, 3.0))
-                                        .show(ui, |ui| {
-                                            ui.label(
-                                                RichText::new("★ SHINY")
-                                                    .size(11.0)
-                                                    .strong()
-                                                    .color(Color32::from_rgb(124, 98, 22)),
-                                            );
-                                        });
-                                });
-                            }
-                        });
+        let use_two_cols = content_w >= 720.0;
 
-                        ui.add_space(16.0);
-                        let (sprite_rect, _) =
-                            ui.allocate_exact_size(Vec2::splat(168.0), egui::Sense::hover());
-                        draw_pixel_sprite(
-                            ui.painter(),
-                            sprite_rect,
-                            Some(&active.species),
-                            active.stage.tier(),
-                            active.shiny,
-                            bob_px,
-                        );
+        if use_two_cols {
+            ui.columns(2, |cols| {
+                self.render_avatar_panel(&mut cols[0], &active, bob_px, pal);
+                self.render_details_panel(&mut cols[1], &active, pal);
+            });
+        } else {
+            self.render_avatar_panel(ui, &active, bob_px, pal);
+            ui.add_space(16.0);
+            self.render_details_panel(ui, &active, pal);
+        }
 
-                        ui.add_space(16.0);
-                        ui.label(
-                            RichText::new(&active.nickname)
-                                .family(FontFamily::Monospace)
-                                .size(17.0)
-                                .strong()
-                                .color(INK),
-                        );
-                        ui.add_space(4.0);
-                        ui.label(
-                            RichText::new(format!(
-                                "LV. {}  ·  {}  ·  {}",
-                                active.level,
-                                active.species.display_name().to_uppercase(),
-                                active.species.element_type()
-                            ))
-                            .size(12.0)
-                            .color(INK_MUTED),
-                        );
+        ui.add_space(20.0);
+        self.render_evolution_path(ui, &active, pal, content_w);
+    }
 
-                        ui.add_space(18.0);
-                        let (xp_text, pct) = match active.next_stage_xp {
-                            Some(next) => (
-                                format!("EXP  {} / {}", active.xp, next),
-                                (active.xp as f32 / next as f32).clamp(0.0, 1.0),
-                            ),
-                            None => (format!("EXP  {} (MAX STAGE)", active.xp), 1.0),
-                        };
-                        ui.label(RichText::new(xp_text).size(11.0).color(INK_MUTED));
-                        ui.add_space(4.0);
-                        let (bar_rect, _) = ui.allocate_exact_size(
-                            Vec2::new(ui.available_width().min(280.0), 14.0),
-                            egui::Sense::hover(),
-                        );
-                        ui.painter().rect_filled(bar_rect, Rounding::ZERO, SURFACE);
-                        ui.painter().rect_stroke(
-                            bar_rect,
-                            Rounding::ZERO,
-                            Stroke::new(2.0, BORDER_STRONG),
-                        );
-                        let inner = bar_rect.shrink(3.0);
-                        let fill = Rect::from_min_size(
-                            inner.min,
-                            Vec2::new(inner.width() * pct, inner.height()),
-                        );
-                        ui.painter().rect_filled(fill, Rounding::ZERO, ACCENT);
+    fn render_avatar_panel(
+        &mut self,
+        ui: &mut egui::Ui,
+        active: &Creature,
+        bob_px: f32,
+        pal: &Palette,
+    ) {
+        Frame::none()
+            .fill(pal.surface_soft)
+            .stroke(Stroke::new(2.0_f32, pal.border_strong))
+            .inner_margin(Margin::same(22.0))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.vertical_centered(|ui| {
+                    ui.horizontal(|ui| {
+                        tag_pill(ui, &active.stage.label(), pal);
                     });
-                });
 
-            // Right: Species Data & Actions
-            card_frame(SURFACE).show(&mut cols[1], |ui| {
-                ui.horizontal(|ui| {
+                    ui.add_space(12.0);
+                    let sprite_dim = (ui.available_width() * 0.56).clamp(130.0, 240.0);
+                    let (sprite_rect, _) =
+                        ui.allocate_exact_size(Vec2::splat(sprite_dim), egui::Sense::hover());
+                    let tex = &self.textures.stages[active.stage.index()];
+                    draw_stage_image(ui.painter(), sprite_rect, tex, bob_px, false, pal.ink);
+
+                    ui.add_space(12.0);
+                    ui.label(
+                        RichText::new(&active.nickname)
+                            .family(FontFamily::Monospace)
+                            .size(18.0)
+                            .strong()
+                            .color(pal.ink),
+                    );
+                    ui.add_space(4.0);
                     ui.label(
                         RichText::new(format!(
-                            "{} DATA",
-                            active.species.display_name().to_uppercase()
+                            "LV. {}  ·  {} COMMITS",
+                            active.level, active.github.total_commits
                         ))
+                        .size(12.0)
+                        .color(pal.ink_muted),
+                    );
+
+                    ui.add_space(16.0);
+                    let (xp_text, pct) = match active.next_stage_xp {
+                        Some(next) => (
+                            format!("EXP  {} / {}  (Next Evolution)", active.xp, next),
+                            (active.xp as f32 / next as f32).clamp(0.0, 1.0),
+                        ),
+                        None => (format!("EXP  {}  (ULTIMATE FORM)", active.xp), 1.0),
+                    };
+                    ui.label(RichText::new(xp_text).size(11.0).color(pal.ink_muted));
+                    ui.add_space(5.0);
+                    let bar_w = (ui.available_width() * 0.85).min(360.0);
+                    let (bar_rect, _) =
+                        ui.allocate_exact_size(Vec2::new(bar_w, 14.0), egui::Sense::hover());
+                    ui.painter()
+                        .rect_filled(bar_rect, Rounding::ZERO, pal.surface);
+                    ui.painter().rect_stroke(
+                        bar_rect,
+                        Rounding::ZERO,
+                        Stroke::new(2.0_f32, pal.border_strong),
+                    );
+                    let inner = bar_rect.shrink(3.0);
+                    let fill = Rect::from_min_size(
+                        inner.min,
+                        Vec2::new(inner.width() * pct, inner.height()),
+                    );
+                    ui.painter().rect_filled(fill, Rounding::ZERO, pal.accent);
+                });
+            });
+    }
+
+    fn render_details_panel(&mut self, ui: &mut egui::Ui, active: &Creature, pal: &Palette) {
+        card_frame(pal.surface, pal).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new("COMPANION DETAILS")
                         .family(FontFamily::Monospace)
                         .size(13.0)
                         .strong()
-                        .color(INK),
+                        .color(pal.ink),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.label(
+                        RichText::new(format!("@{}", active.github.username))
+                            .size(11.0)
+                            .color(pal.ink_muted),
                     );
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let ot = if active.trade_count > 0 {
-                            format!("OT: @{} · TRADED ×{}", active.original_trainer, active.trade_count)
-                        } else {
-                            format!("OT: @{}", active.original_trainer)
-                        };
-                        ui.label(RichText::new(ot).size(11.0).color(INK_MUTED));
-                    });
-                });
-
-                ui.add_space(12.0);
-                Frame::none()
-                    .fill(SURFACE_SOFT)
-                    .stroke(Stroke::new(1.5, BORDER_STRONG))
-                    .inner_margin(Margin::same(12.0))
-                    .show(ui, |ui| {
-                        ui.label(
-                            RichText::new(active.species.lore())
-                                .size(12.5)
-                                .color(INK),
-                        );
-                    });
-
-                ui.add_space(14.0);
-                ui.columns(2, |scols| {
-                    stat_box(&mut scols[0], "HP", active.stats.hp);
-                    scols[0].add_space(8.0);
-                    stat_box(&mut scols[0], "SPD", active.stats.spd);
-
-                    stat_box(&mut scols[1], "ATK", active.stats.atk);
-                    scols[1].add_space(8.0);
-                    stat_box(&mut scols[1], "INT", active.stats.intel);
-                });
-
-                ui.add_space(14.0);
-                ui.horizontal_wrapped(|ui| {
-                    if let Some(repo) = &active.github.target_repo {
-                        tag_pill(ui, &format!("Repo: {}", repo));
-                    }
-                    tag_pill(ui, &format!("Lang: {}", active.github.primary_language));
-                    tag_pill(ui, &format!("Repos: {}", active.github.public_repos));
-                    tag_pill(ui, &format!("Stars: {}", active.github.total_stars));
-                    tag_pill(ui, &format!("Followers: {}", active.github.followers));
-                });
-
-                ui.add_space(18.0);
-                ui.horizontal(|ui| {
-                    let sync_lbl = if self.busy { "SYNCING..." } else { "SYNC & EVOLVE" };
-                    if ui
-                        .add_enabled(!self.busy, primary_button_widget(sync_lbl))
-                        .clicked()
-                    {
-                        self.start_sync(&active);
-                    }
-                    ui.add_space(6.0);
-                    if pixel_btn(ui, "TRADE THIS", false).clicked() {
-                        self.selected_board_offer_id = Some(active.id.clone());
-                        self.selected_export_id = Some(active.id.clone());
-                        self.tab = Tab::Trade;
-                    }
                 });
             });
+
+            ui.add_space(12.0);
+            ui.label(
+                RichText::new("NAME YOUR GITMON")
+                    .size(11.0)
+                    .strong()
+                    .color(pal.ink_muted),
+            );
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                let rw = (ui.available_width() - 92.0).max(100.0);
+                ui.add_sized(
+                    [rw, 34.0],
+                    egui::TextEdit::singleline(&mut self.rename_input)
+                        .hint_text("Enter GitMon name")
+                        .margin(Margin::symmetric(8.0, 6.0)),
+                );
+                if pixel_btn(ui, "RENAME", false, pal).clicked() {
+                    self.apply_rename();
+                }
+            });
+
+            ui.add_space(14.0);
+            ui.columns(2, |scols| {
+                stat_box(&mut scols[0], "HP", active.stats.hp, pal);
+                scols[0].add_space(8.0);
+                stat_box(&mut scols[0], "SPD", active.stats.spd, pal);
+
+                stat_box(&mut scols[1], "ATK", active.stats.atk, pal);
+                scols[1].add_space(8.0);
+                stat_box(&mut scols[1], "INT", active.stats.intel, pal);
+            });
+
+            ui.add_space(14.0);
+            ui.horizontal_wrapped(|ui| {
+                tag_pill(ui, &format!("Commits: {}", active.github.total_commits), pal);
+                tag_pill(ui, &format!("Repos: {}", active.github.public_repos), pal);
+                tag_pill(ui, &format!("Stars: {}", active.github.total_stars), pal);
+                tag_pill(ui, &format!("Followers: {}", active.github.followers), pal);
+            });
+
+            ui.add_space(16.0);
+            let sync_lbl = if self.busy { "SYNCING..." } else { "SYNC COMMITS" };
+            if ui
+                .add_enabled(!self.busy, primary_button_widget(sync_lbl, pal))
+                .clicked()
+            {
+                self.start_sync(active);
+            }
         });
     }
 
-    fn render_dex(&mut self, ui: &mut egui::Ui) {
-        card_frame(SURFACE).show(ui, |ui| {
-            ui.label(
-                RichText::new("YOUR GITMON DEX")
-                    .family(FontFamily::Monospace)
-                    .size(14.0)
-                    .strong()
-                    .color(INK),
-            );
-            ui.label(
-                RichText::new("Click any creature to set it as your active companion.")
-                    .size(12.0)
-                    .color(INK_MUTED),
-            );
-            ui.add_space(16.0);
-
-            if self.save.collection.is_empty() {
+    fn render_evolution_path(
+        &self,
+        ui: &mut egui::Ui,
+        active: &Creature,
+        pal: &Palette,
+        content_w: f32,
+    ) {
+        card_frame(pal.surface, pal).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
                 ui.label(
-                    RichText::new("No GitMons hatched yet. Paste a GitHub link above!")
+                    RichText::new("EVOLUTION JOURNEY (10 STAGES)")
+                        .family(FontFamily::Monospace)
                         .size(13.0)
-                        .color(INK_MUTED),
+                        .strong()
+                        .color(pal.ink),
                 );
-                return;
-            }
+                ui.label(
+                    RichText::new("— Commit more to unlock every form")
+                        .size(12.0)
+                        .color(pal.ink_muted),
+                );
+            });
+            ui.add_space(14.0);
 
-            let active_id = self.active_creature().map(|c| c.id.clone());
-            let mut clicked_id = None;
+            let cols = if content_w >= 880.0 {
+                5
+            } else if content_w >= 580.0 {
+                3
+            } else if content_w >= 380.0 {
+                2
+            } else {
+                1
+            };
 
-            let col = self.save.collection.clone();
-            for chunk in col.chunks(3) {
-                ui.columns(3, |cols| {
-                    for (idx, c) in chunk.iter().enumerate() {
-                        let is_active = active_id.as_ref() == Some(&c.id);
-                        let bg = if is_active { SURFACE_SOFT } else { SURFACE };
-                        let bd = if is_active { INK } else { BORDER };
+            let stages = EvolutionStage::ALL;
+            for chunk in stages.chunks(cols) {
+                ui.columns(chunk.len(), |row_cols| {
+                    for (idx, st) in chunk.iter().enumerate() {
+                        let unlocked = active.stage.tier() >= st.tier();
+                        let is_current = active.stage == *st;
+                        let bg = if is_current {
+                            pal.surface_tint
+                        } else if unlocked {
+                            pal.surface_soft
+                        } else {
+                            pal.surface
+                        };
+                        let bd = if is_current {
+                            pal.ink
+                        } else if unlocked {
+                            pal.border_strong
+                        } else {
+                            pal.border
+                        };
 
-                        let resp = Frame::none()
+                        Frame::none()
                             .fill(bg)
-                            .stroke(Stroke::new(2.0, bd))
-                            .inner_margin(Margin::same(14.0))
-                            .show(&mut cols[idx], |ui| {
+                            .stroke(Stroke::new(2.0_f32, bd))
+                            .inner_margin(Margin::same(10.0))
+                            .show(&mut row_cols[idx], |ui| {
+                                ui.set_width(ui.available_width());
                                 ui.vertical_centered(|ui| {
                                     let (rect, _) = ui.allocate_exact_size(
-                                        Vec2::splat(76.0),
+                                        Vec2::splat(78.0),
                                         egui::Sense::hover(),
                                     );
-                                    draw_pixel_sprite(
+                                    let tex = &self.textures.stages[st.index()];
+                                    draw_stage_image(
                                         ui.painter(),
                                         rect,
-                                        Some(&c.species),
-                                        c.stage.tier(),
-                                        c.shiny,
+                                        tex,
                                         0.0,
+                                        !unlocked,
+                                        pal.ink,
                                     );
-                                    ui.add_space(8.0);
-                                    let name = if c.shiny {
-                                        format!("★ {}", c.nickname)
+                                    ui.add_space(6.0);
+                                    ui.label(
+                                        RichText::new(format!("{}. {}", st.tier(), st.short_name()))
+                                            .family(FontFamily::Monospace)
+                                            .size(12.0)
+                                            .strong()
+                                            .color(if unlocked { pal.ink } else { pal.ink_muted }),
+                                    );
+                                    let badge = if is_current {
+                                        "CURRENT".to_string()
+                                    } else if unlocked {
+                                        "UNLOCKED".to_string()
                                     } else {
-                                        c.nickname.clone()
+                                        format!("LOCKED · {} XP", st.unlock_xp())
                                     };
                                     ui.label(
-                                        RichText::new(name)
-                                            .family(FontFamily::Monospace)
-                                            .size(12.5)
-                                            .strong()
-                                            .color(INK),
+                                        RichText::new(badge)
+                                            .size(10.5)
+                                            .color(if is_current {
+                                                pal.badge_gold
+                                            } else {
+                                                pal.ink_muted
+                                            }),
                                     );
-                                    ui.label(
-                                        RichText::new(format!(
-                                            "LV.{} {} · {}",
-                                            c.level,
-                                            c.species.display_name(),
-                                            c.github.primary_language
-                                        ))
-                                        .size(11.0)
-                                        .color(INK_MUTED),
-                                    );
-                                });
-                            })
-                            .response
-                            .interact(egui::Sense::click());
-
-                        if resp.clicked() {
-                            clicked_id = Some(c.id.clone());
-                        }
-                    }
-                });
-                ui.add_space(12.0);
-            }
-
-            if let Some(id) = clicked_id {
-                self.save.active_creature_id = Some(id);
-                let _ = persist_save(&self.save);
-                self.tab = Tab::Lab;
-            }
-        });
-    }
-
-    fn render_trade(&mut self, ui: &mut egui::Ui) {
-        let mut board_trade_target: Option<String> = None;
-        let mut do_export = false;
-        let mut do_import = false;
-
-        ui.columns(2, |cols| {
-            // Left: Developer Trade Plaza
-            card_frame(SURFACE).show(&mut cols[0], |ui| {
-                ui.label(
-                    RichText::new("TRADE PLAZA (+150 TRADE XP)")
-                        .family(FontFamily::Monospace)
-                        .size(13.0)
-                        .strong()
-                        .color(INK),
-                );
-                ui.add_space(4.0);
-                ui.label(
-                    RichText::new("Select one of your GitMons to swap 1-for-1:")
-                        .size(12.0)
-                        .color(INK_MUTED),
-                );
-                ui.add_space(10.0);
-
-                creature_combo(
-                    ui,
-                    "board-offer-combo",
-                    &self.save.collection,
-                    &mut self.selected_board_offer_id,
-                    None,
-                );
-                ui.add_space(14.0);
-
-                let listings = self.save.trade_board.clone();
-                let has_creatures = !self.save.collection.is_empty();
-                for listing in listings {
-                    Frame::none()
-                        .fill(SURFACE_SOFT)
-                        .stroke(Stroke::new(2.0, BORDER))
-                        .inner_margin(Margin::same(10.0))
-                        .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                let (rect, _) = ui.allocate_exact_size(
-                                    Vec2::splat(44.0),
-                                    egui::Sense::hover(),
-                                );
-                                draw_pixel_sprite(
-                                    ui.painter(),
-                                    rect,
-                                    Some(&listing.creature.species),
-                                    listing.creature.stage.tier(),
-                                    listing.creature.shiny,
-                                    0.0,
-                                );
-                                ui.vertical(|ui| {
-                                    let title = format!(
-                                        "{}{} (LV.{})",
-                                        if listing.creature.shiny { "★ " } else { "" },
-                                        listing.creature.nickname,
-                                        listing.creature.level
-                                    );
-                                    ui.label(RichText::new(title).size(12.5).strong().color(INK));
-                                    ui.label(
-                                        RichText::new(format!(
-                                            "{} · @{} · Wants: {}",
-                                            listing.creature.species.display_name(),
-                                            listing.trainer_name,
-                                            listing.looking_for
-                                        ))
-                                        .size(11.0)
-                                        .color(INK_MUTED),
-                                    );
-                                });
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    if ui
-                                        .add_enabled(has_creatures, primary_button_widget("SWAP"))
-                                        .clicked()
-                                    {
-                                        board_trade_target = Some(listing.listing_id.clone());
-                                    }
                                 });
                             });
-                        });
-                    ui.add_space(8.0);
-                }
-            });
-
-            // Right: P2P Trade Code
-            card_frame(SURFACE).show(&mut cols[1], |ui| {
-                ui.label(
-                    RichText::new("P2P TRADE CODE")
-                        .family(FontFamily::Monospace)
-                        .size(13.0)
-                        .strong()
-                        .color(INK),
-                );
-                ui.add_space(6.0);
-                ui.label(
-                    RichText::new("1. Export your creature as a ticket to share:")
-                        .size(12.0)
-                        .color(INK_MUTED),
-                );
-                ui.add_space(6.0);
-                ui.horizontal(|ui| {
-                    creature_combo(
-                        ui,
-                        "export-combo",
-                        &self.save.collection,
-                        &mut self.selected_export_id,
-                        None,
-                    );
-                    if pixel_btn(ui, "EXPORT", false).clicked() {
-                        do_export = true;
                     }
                 });
-                ui.add_space(6.0);
-                ui.add_sized(
-                    [ui.available_width(), 64.0],
-                    egui::TextEdit::multiline(&mut self.export_code)
-                        .hint_text("GITMON1:..."),
-                );
-
-                ui.add_space(14.0);
-                ui.separator();
                 ui.add_space(10.0);
-
-                ui.label(
-                    RichText::new("2. Paste a friend's GITMON1:... code to receive:")
-                        .size(12.0)
-                        .color(INK_MUTED),
-                );
-                ui.add_space(6.0);
-                creature_combo(
-                    ui,
-                    "import-offer-combo",
-                    &self.save.collection,
-                    &mut self.selected_import_offer_id,
-                    Some("-- Receive only (no creature sent) --"),
-                );
-                ui.add_space(6.0);
-                ui.add_sized(
-                    [ui.available_width(), 64.0],
-                    egui::TextEdit::multiline(&mut self.import_code)
-                        .hint_text("Paste GITMON1:... code here"),
-                );
-                ui.add_space(8.0);
-                if ui.add(primary_button_widget("RECEIVE CREATURE")).clicked() {
-                    do_import = true;
-                }
-
-                if !self.save.trade_history.is_empty() {
-                    ui.add_space(16.0);
-                    ui.label(
-                        RichText::new("RECENT TRADES")
-                            .size(11.0)
-                            .strong()
-                            .color(INK_MUTED),
-                    );
-                    ui.add_space(6.0);
-                    for h in self.save.trade_history.iter().take(4) {
-                        tag_pill(
-                            ui,
-                            &format!(
-                                "{} -> {} (@{})",
-                                h.sent_name, h.received_name, h.partner
-                            ),
-                        );
-                        ui.add_space(4.0);
-                    }
-                }
-            });
+            }
         });
-
-        if let Some(id) = board_trade_target {
-            self.execute_board_trade(&id);
-        }
-        if do_export {
-            self.execute_export();
-        }
-        if do_import {
-            self.execute_import();
-        }
     }
 }
 
-fn apply_pastel_theme(ctx: &egui::Context) {
-    let mut visuals = egui::Visuals::light();
-    visuals.window_fill = BG;
-    visuals.panel_fill = BG;
-    visuals.widgets.noninteractive.bg_fill = SURFACE;
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.5, BORDER);
-    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, INK);
+fn apply_theme(ctx: &egui::Context, pal: &Palette, dark: bool) {
+    let mut visuals = if dark {
+        egui::Visuals::dark()
+    } else {
+        egui::Visuals::light()
+    };
+    visuals.window_fill = pal.bg;
+    visuals.panel_fill = pal.bg;
+    visuals.widgets.noninteractive.bg_fill = pal.surface;
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.5_f32, pal.border);
+    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, pal.ink);
     visuals.widgets.noninteractive.rounding = Rounding::ZERO;
-    visuals.widgets.inactive.bg_fill = SURFACE;
-    visuals.widgets.inactive.bg_stroke = Stroke::new(2.0, BORDER_STRONG);
-    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, INK);
+    visuals.widgets.inactive.bg_fill = pal.surface;
+    visuals.widgets.inactive.bg_stroke = Stroke::new(2.0_f32, pal.border_strong);
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, pal.ink);
     visuals.widgets.inactive.rounding = Rounding::ZERO;
-    visuals.widgets.hovered.bg_fill = SURFACE_SOFT;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(2.0, INK);
+    visuals.widgets.hovered.bg_fill = pal.surface_soft;
+    visuals.widgets.hovered.bg_stroke = Stroke::new(2.0_f32, pal.ink);
     visuals.widgets.hovered.rounding = Rounding::ZERO;
-    visuals.widgets.active.bg_fill = SURFACE_MINT;
+    visuals.widgets.active.bg_fill = pal.surface_tint;
     visuals.widgets.active.rounding = Rounding::ZERO;
-    visuals.selection.bg_fill = SURFACE_MINT;
-    visuals.selection.stroke = Stroke::new(1.5, ACCENT_DARK);
+    visuals.selection.bg_fill = pal.surface_tint;
+    visuals.selection.stroke = Stroke::new(1.5_f32, pal.accent_dark);
     ctx.set_visuals(visuals);
 }
 
-fn card_frame(fill: Color32) -> Frame {
+fn card_frame(fill: Color32, pal: &Palette) -> Frame {
     Frame::none()
         .fill(fill)
-        .stroke(Stroke::new(2.0, BORDER))
-        .inner_margin(Margin::same(22.0))
+        .stroke(Stroke::new(2.0_f32, pal.border))
+        .inner_margin(Margin::same(20.0))
 }
 
-fn tab_button(ui: &mut egui::Ui, label: &str, active: bool) -> bool {
-    let (bg, bd) = if active {
-        (SURFACE_MINT, INK)
-    } else {
-        (SURFACE, BORDER_STRONG)
-    };
-    let btn = egui::Button::new(
-        RichText::new(label)
-            .family(FontFamily::Monospace)
-            .size(12.0)
-            .strong()
-            .color(INK),
-    )
-    .fill(bg)
-    .stroke(Stroke::new(2.0, bd))
-    .rounding(Rounding::ZERO)
-    .min_size(Vec2::new(68.0, 32.0));
-    ui.add(btn).clicked()
-}
-
-fn pixel_btn(ui: &mut egui::Ui, label: &str, primary: bool) -> egui::Response {
+fn pixel_btn(ui: &mut egui::Ui, label: &str, primary: bool, pal: &Palette) -> egui::Response {
     let widget = if primary {
-        primary_button_widget(label)
+        primary_button_widget(label, pal)
     } else {
         egui::Button::new(
             RichText::new(label)
                 .family(FontFamily::Monospace)
                 .size(12.0)
-                .color(INK),
+                .color(pal.ink),
         )
-        .fill(SURFACE)
-        .stroke(Stroke::new(2.0, BORDER_STRONG))
+        .fill(pal.surface)
+        .stroke(Stroke::new(2.0_f32, pal.border_strong))
         .rounding(Rounding::ZERO)
         .min_size(Vec2::new(0.0, 34.0))
     };
     ui.add(widget)
 }
 
-fn primary_button_widget(label: &str) -> egui::Button<'_> {
+fn primary_button_widget<'a>(label: &'a str, pal: &Palette) -> egui::Button<'a> {
     egui::Button::new(
         RichText::new(label)
             .family(FontFamily::Monospace)
             .size(12.0)
             .strong()
-            .color(Color32::from_rgb(19, 44, 29)),
+            .color(pal.accent_ink),
     )
-    .fill(ACCENT)
-    .stroke(Stroke::new(2.0, ACCENT_DARK))
+    .fill(pal.accent)
+    .stroke(Stroke::new(2.0_f32, pal.accent_dark))
     .rounding(Rounding::ZERO)
     .min_size(Vec2::new(0.0, 36.0))
 }
 
-fn tag_pill(ui: &mut egui::Ui, text: &str) {
+fn tag_pill(ui: &mut egui::Ui, text: &str, pal: &Palette) {
     Frame::none()
-        .fill(SURFACE_SOFT)
-        .stroke(Stroke::new(1.5, BORDER))
+        .fill(pal.surface_soft)
+        .stroke(Stroke::new(1.5_f32, pal.border))
         .inner_margin(Margin::symmetric(8.0, 4.0))
         .show(ui, |ui| {
-            ui.label(RichText::new(text).size(11.0).color(INK_MUTED));
+            ui.label(RichText::new(text).size(11.0).color(pal.ink_muted));
         });
 }
 
-fn stat_box(ui: &mut egui::Ui, name: &str, val: u32) {
+fn stat_box(ui: &mut egui::Ui, name: &str, val: u32, pal: &Palette) {
     Frame::none()
-        .fill(SURFACE_SOFT)
-        .stroke(Stroke::new(2.0, BORDER))
+        .fill(pal.surface_soft)
+        .stroke(Stroke::new(2.0_f32, pal.border))
         .inner_margin(Margin::symmetric(12.0, 8.0))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -1101,51 +872,14 @@ fn stat_box(ui: &mut egui::Ui, name: &str, val: u32) {
                 RichText::new(name)
                     .family(FontFamily::Monospace)
                     .size(10.5)
-                    .color(INK_MUTED),
+                    .color(pal.ink_muted),
             );
             ui.label(
                 RichText::new(val.to_string())
                     .family(FontFamily::Monospace)
                     .size(16.0)
                     .strong()
-                    .color(INK),
+                    .color(pal.ink),
             );
         });
 }
-
-fn creature_combo(
-    ui: &mut egui::Ui,
-    id: &str,
-    col: &[Creature],
-    selected: &mut Option<String>,
-    none_label: Option<&str>,
-) {
-    let current_text = match selected.as_ref().and_then(|s| col.iter().find(|c| &c.id == s)) {
-        Some(c) => format!("{} (LV.{})", c.nickname, c.level),
-        None => none_label
-            .unwrap_or(if col.is_empty() {
-                "No creatures yet"
-            } else {
-                "Select creature"
-            })
-            .to_string(),
-    };
-
-    egui::ComboBox::from_id_salt(id)
-        .selected_text(current_text)
-        .width(240.0)
-        .show_ui(ui, |ui| {
-            if let Some(lbl) = none_label {
-                ui.selectable_value(selected, None, lbl);
-            }
-            for c in col {
-                ui.selectable_value(
-                    selected,
-                    Some(c.id.clone()),
-                    format!("{} (LV.{} {})", c.nickname, c.level, c.species.display_name()),
-                );
-            }
-        });
-}
-
-use eframe::egui::Rect;

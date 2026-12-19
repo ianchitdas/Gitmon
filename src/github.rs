@@ -29,6 +29,23 @@ struct GhRepo {
     fork: bool,
 }
 
+#[derive(Debug, Deserialize)]
+struct GhCommitSearch {
+    total_count: u32,
+}
+
+#[derive(Debug, Deserialize)]
+struct GhEvent {
+    #[serde(rename = "type")]
+    event_type: String,
+    payload: Option<GhEventPayload>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GhEventPayload {
+    size: Option<u32>,
+}
+
 pub fn parse_github_url(raw: &str) -> Result<GitHubTarget, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -190,7 +207,7 @@ pub async fn fetch_github_snapshot(
             "https://api.github.com/repos/{}/{}/languages",
             gh_user.login, repo_name
         );
-        if let Ok(resp) = client.get(&langs_url).headers(headers).send().await {
+        if let Ok(resp) = client.get(&langs_url).headers(headers.clone()).send().await {
             if resp.status().is_success() {
                 if let Ok(repo_langs) = resp.json::<HashMap<String, u64>>().await {
                     if let Some((top_repo_lang, _)) =
@@ -215,6 +232,34 @@ pub async fn fetch_github_snapshot(
         .map(|(l, _)| l.clone())
         .unwrap_or_else(|| "Shell".to_string());
 
+    // Fetch public commit count (search API + recent push events fallback)
+    let mut total_commits = 0u32;
+    let commits_url = format!("https://api.github.com/search/commits?q=author:{}", gh_user.login);
+    if let Ok(resp) = client.get(&commits_url).headers(headers.clone()).send().await {
+        if resp.status().is_success() {
+            if let Ok(search) = resp.json::<GhCommitSearch>().await {
+                total_commits = search.total_count;
+            }
+        }
+    }
+    if total_commits == 0 {
+        let events_url = format!(
+            "https://api.github.com/users/{}/events/public?per_page=100",
+            gh_user.login
+        );
+        if let Ok(resp) = client.get(&events_url).headers(headers).send().await {
+            if resp.status().is_success() {
+                if let Ok(events) = resp.json::<Vec<GhEvent>>().await {
+                    total_commits = events
+                        .iter()
+                        .filter(|e| e.event_type == "PushEvent")
+                        .map(|e| e.payload.as_ref().and_then(|p| p.size).unwrap_or(1))
+                        .sum();
+                }
+            }
+        }
+    }
+
     let account_age_years = DateTime::parse_from_rfc3339(&gh_user.created_at)
         .map(|dt| {
             let now = Utc::now();
@@ -233,6 +278,7 @@ pub async fn fetch_github_snapshot(
         followers: gh_user.followers,
         total_stars,
         total_forks,
+        total_commits,
         primary_language,
         languages: languages.into_iter().take(6).collect(),
         account_age_years,

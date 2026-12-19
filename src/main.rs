@@ -4,9 +4,8 @@ mod app;
 mod creature;
 mod github;
 mod models;
-mod sprites;
+mod stages;
 mod storage;
-mod trade;
 
 use app::GitMonApp;
 use eframe::egui::Vec2;
@@ -19,8 +18,8 @@ fn load_app_icon() -> Option<eframe::egui::IconData> {
 fn main() -> eframe::Result<()> {
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_title("GitMon — Pixel Arcade")
-        .with_inner_size(Vec2::new(980.0, 720.0))
-        .with_min_inner_size(Vec2::new(720.0, 560.0));
+        .with_inner_size(Vec2::new(980.0, 760.0))
+        .with_min_inner_size(Vec2::new(420.0, 480.0));
 
     if let Some(icon) = load_app_icon() {
         viewport = viewport.with_icon(std::sync::Arc::new(icon));
